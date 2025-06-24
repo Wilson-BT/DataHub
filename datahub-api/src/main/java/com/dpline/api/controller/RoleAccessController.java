@@ -1,0 +1,29 @@
+package com.dpline.api.controller;
+
+import com.dpline.api.aop.AccessLogAnnotation;
+import com.dpline.api.config.Result;
+import com.dpline.api.service.AccessService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RequestMapping("/access")
+@RestController
+public class RoleAccessController {
+
+    @Autowired
+    AccessService accessService;
+
+    /**
+     * get access list
+     *
+     * @return Result<Object>
+     */
+    @GetMapping("/list")
+    @AccessLogAnnotation
+    public Result<Object> getRouteList(){
+        return accessService.getAccessList();
+    }
+
+}

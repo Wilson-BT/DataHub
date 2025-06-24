@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+
+<mapper namespace="com.dpline.dao.mapper.RoleModuleRelationsMapper">
+    <delete id="deleteByBatchRoleIds">
+        delete from dt_role_module_relation where 1=1 and role_id in
+        <foreach collection="idList" item="item" separator="," open="(" close=")">
+            #{item}
+        </foreach>
+    </delete>
+    <select id="selectByRoleId" resultType="com.dpline.dao.entity.RoleModuleRelation">
+        select * from dt_role_module_relation where 1=1 and role_id = #{roleId}
+    </select>
+</mapper>
+
+

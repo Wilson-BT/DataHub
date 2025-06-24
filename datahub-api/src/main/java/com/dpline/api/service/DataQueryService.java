@@ -1,0 +1,109 @@
+package com.dpline.api.service;
+
+import com.dpline.api.config.Result;
+
+import java.util.concurrent.ExecutionException;
+
+/**
+ * 数据查询服务接口
+ * 提供数据查询相关的业务逻辑
+ *
+ * @author DataHub Team
+ */
+public interface DataQueryService {
+
+    /**
+     * 执行SQL查询
+     *
+     * @param dataSourceId 数据源ID
+     * @param sql SQL语句
+     * @param pageNo 页码
+     * @param pageSize 页大小
+     * @return 查询结果
+     */
+    Result<Object> executeQuery(Long dataSourceId, String sql, Integer pageNo, Integer pageSize) throws ExecutionException;
+
+    /**
+     * 获取数据库列表
+     *
+     * @param dataSourceId 数据源ID
+     * @return 数据库列表
+     */
+    Result<Object> getDatabases(Long dataSourceId) throws ExecutionException;
+
+    /**
+     * 获取数据表列表
+     *
+     * @param dataSourceId 数据源ID
+     * @param database 数据库名称
+     * @return 数据表列表
+     */
+    Result<Object> getTables(Long dataSourceId, String database) throws ExecutionException;
+
+    /**
+     * 获取表结构信息
+     *
+     * @param dataSourceId 数据源ID
+     * @param database 数据库名称
+     * @param tableName 表名
+     * @return 表结构信息
+     */
+    Result<Object> getTableSchema(Long dataSourceId, String database, String tableName) throws ExecutionException;
+
+    /**
+     * 预览表数据
+     *
+     * @param dataSourceId 数据源ID
+     * @param database 数据库名称
+     * @param tableName 表名
+     * @param limit 限制条数
+     * @return 表数据预览
+     */
+    Result<Object> previewTableData(Long dataSourceId, String database, String tableName, Integer limit) throws ExecutionException;
+
+    /**
+     * 验证SQL语法
+     *
+     * @param dataSourceId 数据源ID
+     * @param sql SQL语句
+     * @return 验证结果
+     */
+    Result<Object> validateSql(Long dataSourceId, String sql) throws ExecutionException;
+
+    /**
+     * 获取查询历史
+     *
+     * @param pageNo 页码
+     * @param pageSize 页大小
+     * @param keyword 关键词搜索
+     * @return 查询历史列表
+     */
+    Result<Object> getQueryHistory(Integer pageNo, Integer pageSize, String keyword) throws ExecutionException;
+
+    /**
+     * 导出查询结果
+     *
+     * @param dataSourceId 数据源ID
+     * @param sql SQL语句
+     * @param format 导出格式
+     * @return 导出结果
+     */
+    Result<Object> exportQueryResult(Long dataSourceId, String sql, String format) throws ExecutionException;
+
+    /**
+     * 获取数据源连接状态
+     *
+     * @param dataSourceId 数据源ID
+     * @return 连接状态
+     */
+    Result<Object> getConnectionStatus(Long dataSourceId) throws ExecutionException;
+
+
+    /**
+     * 获取数据库树
+     *
+     * @param dataSourceId 数据源ID
+     * @return 数据库树
+     */
+    Result<Object> getDatabaseTree(Long dataSourceId) throws ExecutionException;
+} 

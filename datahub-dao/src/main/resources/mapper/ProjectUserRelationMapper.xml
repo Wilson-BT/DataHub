@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+
+<mapper namespace="com.dpline.dao.mapper.ProjectUserRelationMapper">
+    <sql id="baseSql">
+        ${alias}.id,
+        ${alias}.user_id,
+        ${alias}.project_id,
+        ${alias}.project_role,
+        ${alias}.create_time,
+        ${alias}.update_time
+    </sql>
+    <delete id="deleteByProjectId">
+        delete from dt_project_user_relation where project_id=#{projectId}
+        <if test="projectRole != -1">
+            and project_role=#{projectRole}
+        </if>
+    </delete>
+    <delete id="deleteByProjectIdAndUserId">
+        delete from dt_project_user_relation where project_id=#{projectId}
+                                               and user_id=#{userId}
+    </delete>
+    <select id="selectByProjectIdAndAccess" resultType="com.dpline.dao.entity.ProjectUserRelation">
+        select * from dt_project_user_relation where project_id=#{projectId}
+                                                 and user_id=#{userId}
+        <if test="projectRole != -1">
+            and project_role = #{projectRole}
+        </if>
+    </select>
+    <select id="selectByUserId" resultType="com.dpline.dao.entity.ProjectUserRelation">
+        select * from dt_project_user_relation
+                 where 1=1
+        <if test="userCode != null">
+            and user_id=#{userId}
+        </if>
+    </select>
+</mapper>

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+
+<mapper namespace="com.dpline.dao.mapper.UserMapper">
+    <sql id="baseSql">
+        ${alias}.id,
+        ${alias}.user_name,
+        ${alias}.user_code,
+        ${alias}.role_id,
+        ${alias}.password,
+        ${alias}.email,
+        ${alias}.phone,
+        ${alias}.state,
+        ${alias}.create_time,
+        ${alias}.update_time
+    </sql>
+<!--    <select id="queryUserByToken" resultType="com.dpline.dao.entity.User">-->
+<!--        select-->
+<!--        <include refid="baseSql">-->
+<!--            <property name="alias" value="u"/>-->
+<!--        </include>-->
+<!--        from dt_user u, dt_access_token t-->
+<!--        where u.id = t.user_id-->
+<!--          and token = #{token}-->
+<!--          and t.expire_time > #{now}-->
+<!--    </select>-->
+    <select id="queryUserByNameAndPassword" resultType="com.dpline.dao.entity.User">
+        select
+        <include refid="baseSql">
+            <property name="alias" value="u"/>
+        </include>
+        from dt_user u
+        where u.user_name=#{userName}
+          and u.password=#{password}
+          and u.state=0
+    </select>
+    <select id="queryUserByName" resultType="com.dpline.dao.entity.User">
+        select
+        <include refid="baseSql">
+            <property name="alias" value="u"/>
+        </include>
+        from dt_user u
+        where u.user_name = #{userName}
+    </select>
+    <select id="queryUserByIdAndToken" resultType="com.dpline.dao.entity.User">
+        select <include refid="baseSql">
+            <property name="alias" value="u"/>
+        </include>
+            from dt_user u
+        join dt_access_token dat on u.id = dat.user_id
+          and dat.token = #{token}
+          and u.id = #{id}
+    </select>
+    <select id="listUsers" resultType="com.dpline.dao.entity.User">
+        select
+        <include refid="baseSql"><property name="alias" value="u"/></include>
+            ,dr.role_name
+            from dt_user u
+        left join dt_role dr on u.role_id = dr.id
+        <if test="userName != null and userName != ''">
+            where u.user_name like concat('%',#{userName},'%')
+        </if>
+    </select>
+    <select id="selectByUserCode" resultType="com.dpline.dao.entity.User">
+        select * from dt_user u where u.user_code = #{userCode}
+    </select>
+    <select id="selectByUserId" resultType="com.dpline.dao.entity.User">
+        select <include refid="baseSql"><property name="alias" value="u"/></include>
+            ,dr.role_name
+        from dt_user u
+        left join dt_role dr on u.role_id = dr.id
+        where u.id = #{userId}
+    </select>
+    <select id="selectByUserName" resultType="com.dpline.dao.entity.User">
+        select
+            <include refid="baseSql"><property name="alias" value="u"/></include>
+        from dt_user u
+        where 1=1
+        <if test="userCode != null and userCode != ''">
+          and u.user_code like concat(#{userCode},'%')
+        </if>
+    </select>
+
+</mapper>
+
+

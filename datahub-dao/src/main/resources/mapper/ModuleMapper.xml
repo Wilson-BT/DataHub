@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+
+<mapper namespace="com.dpline.dao.mapper.ModuleMapper">
+    <sql id="baseSql">
+        ${alias}.id,
+        ${alias}.chinese_name,
+        ${alias}.english_name,
+        ${alias}.parent_id,
+        ${alias}.create_time,
+        ${alias}.update_time
+    </sql>
+
+    <select id="selectAllAccessModule" resultType="com.dpline.dao.entity.Module">
+        select
+            <include refid="baseSql">
+                <property name="alias" value="dm"/>
+            </include>
+        from dt_user du
+        join dt_role_module_relation drm on du.role_id = drm.role_id
+        join dt_module dm on drm.module_id = dm.id
+        where du.id = #{userId} and dm.status = 0
+    </select>
+
+
+</mapper>
+
+

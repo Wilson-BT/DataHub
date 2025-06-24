@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+
+<mapper namespace="com.dpline.dao.mapper.ProjectMapper">
+    <sql id="baseSql">
+        ${alias}.id,
+        ${alias}.project_name,
+        ${alias}.description,
+        ${alias}.create_time,
+        ${alias}.update_time
+    </sql>
+    <select id="existsProjectName" resultType="integer">
+        select count(1) from dt_project where project_name = #{projectName}
+        <if test="projectId != 0">
+            and id != #{projectId}
+        </if>
+    </select>
+    <select id="getAccessProjectList" resultType="com.dpline.dao.entity.Project">
+        select <include refid="baseSql"><property name="alias" value="dp"/></include>,
+            dpur.project_role,
+            dpur.user_id,
+            du.user_code,
+            du.user_name
+            from dt_project dp
+            join dt_project_user_relation dpur on dp.id = dpur.project_id
+            join dt_user du on dpur.user_id = du.id
+        where 1=1
+        <if test="userId != null and userId != 0">
+            and du.id = #{userId}
+        </if>
+        <if test="projectName != '' and projectName != null ">
+            and dp.project_name like concat('%',#{projectName},'%')
+        </if>
+    </select>
+</mapper>
+
+

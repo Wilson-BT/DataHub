@@ -1,0 +1,198 @@
+# DataHub Java 项目开发规范
+
+## 项目概述
+这是一个基于Spring Boot的多模块Java项目，用于数据管道管理。项目采用Java 8，使用Spring Boot 2.7.15、MyBatis-Plus、JWT认证等技术栈。
+
+## 核心技术栈
+- **Java版本**: Java 8 (OpenJDK 1.8.0_402)
+- **框架**: Spring Boot 2.7.15
+- **ORM**: MyBatis-Plus 3.5.2
+- **认证**: JWT + LDAP支持
+- **数据库**: MySQL, Doris, StarRocks
+- **构建工具**: Maven 3.9.6
+- **日志**: SLF4J + Logback
+
+## 模块架构
+```
+DataHub/
+├── datahub-common/          # 通用工具类和枚举
+├── datahub-dao/             # 数据访问层
+├── datahub-api/             # Web API层
+└── datahub-datasource/      # 数据源模块
+    ├── datahub-datasource-api/     # 数据源API接口
+    ├── datahub-datasource-mysql/   # MySQL数据源实现
+    ├── datahub-datasource-doris/   # Doris数据源实现
+    ├── datahub-datasource-starrocks/ # StarRocks数据源实现
+    └── datahub-datasource-all/     # 数据源聚合模块
+```
+
+## 编码规范
+
+### Java代码规范
+- 严格使用Java 8语法特性，不使用Java 9+特性
+- 类名使用PascalCase：`DataSourceController`, `UserService`
+- 方法和变量使用camelCase：`getUserById`, `userName`
+- 常量使用UPPER_SNAKE_CASE：`DEFAULT_TIMEOUT`, `MAX_RETRY_COUNT`
+- 包名全小写，使用点分隔符：`com.dpline.api.controller`
+- 每行代码长度不超过120字符
+
+### 分层架构规范
+严格遵循以下分层结构：
+```
+Controller -> Service -> DAO -> Entity
+```
+
+#### Controller层规范
+- 使用`@RestController`注解
+- 所有方法返回统一的`Result<T>`包装类
+- 使用`@RequestMapping`系列注解进行路径映射
+- 添加`@AccessLogAnnotation`注解记录访问日志
+- 参数校验使用JSR-303注解
+
+示例：
+```java
+@RestController
+@RequestMapping("/api/users")
+public class UserController {
+    
+    @AccessLogAnnotation
+    @GetMapping("/{id}")
+    public Result<UserDto> getUserById(@PathVariable Long id) {
+        // 实现逻辑
+    }
+}
+```
+
+#### Service层规范
+- 使用`@Service`注解
+- 接口和实现分离，实现类放在`impl`包下
+- 业务逻辑集中在Service层处理
+- 事务管理使用`@Transactional`注解
+
+#### DAO层规范
+- 继承`GenericMapper<T>`基础接口
+- 实体类映射使用MyBatis-Plus注解
+- XML映射文件放在`resources/mapper`目录下
+
+### 实体类规范
+- 继承`GenericModel`基类获得通用字段
+- 使用`@TableName`注解映射表名
+- 主键使用`@TableId(type = IdType.ASSIGN_ID)`
+- 字段映射使用`@TableField`注解
+- DTO类放在`Dto`包下，使用`@Data`、`@EqualsAndHashCode(callSuper=false)`注解
+
+### 数据源模块规范
+- 所有数据源实现必须继承相应的抽象类：
+  - `DataSourceClient` -> `CommonDataSourceClient`
+  - `DataSourceChannel` -> 特定数据源的Channel实现
+  - `DataSourceChannelFactory` -> 工厂模式实现
+
+- 连接参数类继承`BaseConnectionParam`
+- 数据源参数DTO继承`BaseDataSourceParamDTO`
+
+### 安全认证规范
+- 使用JWT进行用户认证，工具类：`JWTUtils`
+- 密码加密使用`PasswordUtils.encryptPassword()`
+- 支持两种认证方式：
+  - `PasswordAuthenticator`：本地密码认证
+  - `LdapAuthenticator`：LDAP认证
+- 登录拦截器：`LoginHandlerInterceptor`
+
+### 配置规范
+- 配置文件使用`application-{profile}.properties`格式
+- 使用`@Value`注解注入配置属性
+- 常量定义在`Constants`类中
+- 枚举类型放在`enums`包下
+
+### 异常处理规范
+- 统一使用`RunTimeException`自定义异常
+- 异常处理工具：`ExceptionUtil`
+- 错误信息使用`StatusEnum`枚举定义
+
+### 工具类规范
+- JSON处理使用`JSONUtils`
+- 字符串工具使用`StringUtils` 
+- 断言工具使用`Asserts`
+- 分页工具使用`PageRows`
+
+### 日志规范
+- 使用SLF4J接口：`private static final Logger logger = LoggerFactory.getLogger(ClassName.class);`
+- 日志级别：ERROR、WARN、INFO、DEBUG
+- 配置文件：`logback-spring.xml`
+- 访问日志使用AOP：`AccessLogAspect`
+
+### 测试规范
+- 测试类命名：`{ClassName}Test`
+- 使用JUnit 4框架
+- 测试方法使用`@Test`注解
+- 异步编程测试使用`CompletableFuture.runAsync()`（不是`supplyAsync()`）
+
+## Maven依赖管理规范
+
+### 模块依赖原则
+- 父模块（pom类型）不应依赖子模块
+- 子模块必须正确依赖`datahub-datasource-api`
+- API模块必须在依赖它的模块之前构建
+
+### 构建顺序
+确保以下构建顺序：
+1. datahub-datasource-api
+2. datahub-datasource-{mysql,doris,starrocks}
+3. datahub-datasource-all
+4. 其他模块
+
+## 命名规范
+
+### 文件命名
+- Controller：`{Entity}Controller.java`
+- Service接口：`{Entity}Service.java`
+- Service实现：`{Entity}ServiceImpl.java`
+- DAO接口：`{Entity}Mapper.java`
+- 实体类：`{Entity}.java`
+- DTO类：`{Entity}Dto.java`
+
+### 数据库命名
+- 表名：小写下划线分隔 `user_info`
+- 字段名：小写下划线分隔 `user_name`
+- 主键：统一使用`id`
+
+### 接口路径命名
+- RESTful风格：`/api/{resources}`
+- 使用复数形式：`/api/users`, `/api/projects`
+- 动作使用HTTP方法：GET、POST、PUT、DELETE
+
+## 代码质量要求
+
+### 必须遵循
+- 所有public方法必须有javadoc注释
+- 使用Lombok注解减少样板代码：`@Data`, `@Service`, `@Controller`
+- 异常必须被适当处理，不允许空catch块
+- 数据库操作必须考虑事务性
+- 所有配置项必须有默认值
+
+### 禁止事项
+- 禁止在代码中硬编码数据库连接信息
+- 禁止使用`System.out.println()`，必须使用日志框架
+- 禁止在Controller层直接操作数据库
+- 禁止在循环中进行数据库操作
+- 禁止忽略异常（空catch块）
+- 禁止使用废弃的API（已标记@Deprecated）
+
+### 性能考虑
+- 数据库查询使用分页：`PageHelper`
+- 大量数据处理考虑使用流式处理
+- 缓存使用Spring Cache抽象
+- 连接池使用HikariCP
+
+## IDE配置建议
+- 代码格式化：使用项目统一的代码格式配置
+- 导入优化：自动移除未使用的import
+- 编码：UTF-8
+- 行结束符：LF（Unix风格）
+
+## 版本控制规范
+- 提交信息格式：`[模块] 功能描述`
+- 分支命名：`feature/功能名`, `bugfix/问题描述`
+- 合并前必须通过`mvn clean install`构建测试
+
+遵循以上规范可以确保代码质量、项目结构清晰，以及团队协作的一致性。
