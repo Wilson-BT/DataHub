@@ -29,6 +29,7 @@
         <mybatis-plus.version>3.5.2</mybatis-plus.version>
         <mysql.connector.version>8.0.28</mysql.connector.version>
         <jackson.version>2.12.1</jackson.version>
+        <easyexcel-core.version>4.0.3</easyexcel-core.version>
         <pagehelper.version>2.0.0</pagehelper.version>
         <guava.version>24.1-jre</guava.version>
         <hikari.version>4.0.3</hikari.version>
@@ -60,6 +61,11 @@
                 <groupId>com.dpline</groupId>
                 <artifactId>datahub-common</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.alibaba</groupId>
+                <artifactId>easyexcel-core</artifactId>
+                <version>${easyexcel-core.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.dpline</groupId>

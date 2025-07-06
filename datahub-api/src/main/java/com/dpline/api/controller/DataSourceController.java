@@ -4,20 +4,16 @@ package com.dpline.api.controller;
 import com.dpline.api.aop.AccessLogAnnotation;
 import com.dpline.api.config.Result;
 import com.dpline.api.service.DataSourceService;
-import com.dpline.common.enums.DbType;
+import com.dpline.dao.Dto.DataSourceAuthDto;
 import com.dpline.datasource.BaseDataSourceParamDTO;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
 import java.util.concurrent.ExecutionException;
 
 
@@ -69,6 +65,11 @@ public class DataSourceController {
         return dataSourceService.queryDataSourceListPaging(pageNo, pageSize, dsName);
     }
 
+    @GetMapping("/authedDataSources")
+    public Result<Object> queryAuthDataSourceList() throws ExecutionException {
+        return dataSourceService.queryAuthDataSourceList();
+    }
+
     @PostMapping(value = "/test")
     public Result<Object> connectionTest(@RequestBody BaseDataSourceParamDTO dataSourceParam) {
         return dataSourceService.connectionTest(dataSourceParam);
@@ -84,4 +85,22 @@ public class DataSourceController {
     public Result<Object> delete(@RequestParam("ids") String ids) {
         return dataSourceService.delete(ids);
     }
+
+    @GetMapping(value = "/unAuthedUsers")
+    @AccessLogAnnotation()
+    public Result<Object> queryUnAuthedUsers(@RequestParam("dataSourceId") Long dataSourceId) {
+        return dataSourceService.getUnAuthedUsers(dataSourceId);
+    }
+    // unAuthedUsers
+    @GetMapping(value = "/authedUsers")
+    @AccessLogAnnotation()
+    public Result<Object> getAuthedUsers(@RequestParam("dataSourceId") Long dataSourceId) {
+        return dataSourceService.getAuthedUsers(dataSourceId);
+    }
+
+    @PostMapping(value = "/auth")
+    public Result<Object> authUser(@RequestBody DataSourceAuthDto dataSourceAuthDto) {
+        return dataSourceService.authUser(dataSourceAuthDto);
+    }
+
 }

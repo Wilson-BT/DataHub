@@ -1,7 +1,7 @@
-# DataHub Java 项目开发规范
+# DataHub 项目开发规范
 
 ## 项目概述
-这是一个基于Spring Boot的多模块Java项目，用于数据管道管理。项目采用Java 8，使用Spring Boot 2.7.15、MyBatis-Plus、JWT认证等技术栈。
+这是一个基于Spring Boot的多模块Java项目，用于数据管道管理。项目采用Java 8，使用Spring Boot 2.7.15、MyBatis-Plus、JWT认证等技术栈，前端使用Vue 3 + TypeScript + Element Plus。
 
 ## 核心技术栈
 - **Java版本**: Java 8 (OpenJDK 1.8.0_402)
@@ -11,6 +11,8 @@
 - **数据库**: MySQL, Doris, StarRocks
 - **构建工具**: Maven 3.9.6
 - **日志**: SLF4J + Logback
+- **前端**: Vue 3 + TypeScript + Vite + Element Plus
+- **样式**: SCSS
 
 ## 模块架构
 ```
@@ -18,17 +20,147 @@ DataHub/
 ├── datahub-common/          # 通用工具类和枚举
 ├── datahub-dao/             # 数据访问层
 ├── datahub-api/             # Web API层
-└── datahub-datasource/      # 数据源模块
-    ├── datahub-datasource-api/     # 数据源API接口
-    ├── datahub-datasource-mysql/   # MySQL数据源实现
-    ├── datahub-datasource-doris/   # Doris数据源实现
-    ├── datahub-datasource-starrocks/ # StarRocks数据源实现
-    └── datahub-datasource-all/     # 数据源聚合模块
+├── datahub-datasource/      # 数据源模块
+│   ├── datahub-datasource-api/     # 数据源API接口
+│   ├── datahub-datasource-mysql/   # MySQL数据源实现
+│   ├── datahub-datasource-doris/   # Doris数据源实现
+│   ├── datahub-datasource-starrocks/ # StarRocks数据源实现
+│   └── datahub-datasource-all/     # 数据源聚合模块
+└── datahub-web/                    # 前端模块
+    ├── src/                        # 源代码目录
+    │   ├── api/                    # API接口定义
+    │   ├── assets/                 # 静态资源
+    │   ├── components/             # 公共组件
+    │   ├── config/                 # 配置文件
+    │   ├── hooks/                  # 自定义Hook
+    │   ├── i18n/                   # 国际化
+    │   ├── icon/                   # 图标资源
+    │   ├── plugins/                # 插件
+    │   ├── router/                 # 路由配置
+    │   ├── store/                  # 状态管理
+    │   ├── utils/                  # 工具函数
+    │   ├── views/                  # 页面组件
+    │   ├── App.vue                 # 根组件
+    │   └── main.ts                 # 入口文件
+    ├── library/                    # UI组件库
+    │   ├── components/             # 封装的UI组件
+    │   ├── layouts/                # 布局组件
+    │   ├── plugins/                # 组件库插件
+    │   └── styles/                 # 组件库样式
+    ├── mock/                       # Mock数据
+    ├── public/                     # 公共静态文件
+    ├── types/                      # TypeScript类型定义
+    ├── package.json                # 依赖配置
+    ├── vite.config.ts             # Vite构建配置
+    └── tsconfig.json              # TypeScript配置
 ```
 
-## 编码规范
+## 前端目录架构详解
 
-### Java代码规范
+### 核心目录说明
+
+#### `src/` - 源代码目录
+```
+src/
+├── api/                    # API接口层
+│   ├── dataQuery.ts       # 数据查询接口
+│   ├── datasourceManagement.ts # 数据源管理接口
+│   ├── userManagement.ts  # 用户管理接口
+│   ├── roleManagement.ts  # 角色管理接口
+│   └── ...                # 其他业务接口
+├── assets/                # 静态资源
+│   ├── images/            # 图片资源
+│   ├── icons/             # 图标文件
+│   └── fonts/             # 字体文件
+├── config/                # 配置文件
+│   ├── index.ts           # 主配置文件
+│   ├── net.config.ts      # 网络配置
+│   ├── theme.config.ts    # 主题配置
+│   ├── setting.config.ts  # 应用设置
+│   └── cli.config.ts      # CLI配置
+├── hooks/                 # 自定义Hook
+│   └── index.ts           # Hook集合
+├── i18n/                  # 国际化
+│   ├── index.ts           # i18n配置
+│   ├── en.json           # 英文语言包
+│   └── zh.json           # 中文语言包
+├── router/                # 路由配置
+│   ├── index.ts           # 路由主文件
+│   └── permissions.ts     # 权限路由
+├── store/                 # 状态管理(Pinia)
+│   ├── index.ts           # Store入口
+│   └── modules/           # Store模块
+│       ├── user.ts        # 用户状态
+│       ├── settings.ts    # 设置状态
+│       └── ...            # 其他状态模块
+├── utils/                 # 工具函数
+│   ├── request.ts         # HTTP请求封装
+│   ├── permission.ts      # 权限工具
+│   ├── validate.ts        # 表单验证
+│   ├── encrypt.ts         # 加密工具
+│   └── ...                # 其他工具
+└── views/                 # 页面组件
+    ├── data-manage/       # 数据管理模块
+    │   ├── dataQuery/     # 数据查询页面
+    │   └── dataMap/       # 数据地图页面
+    ├── dataDev/           # 数据开发模块
+    │   └── projectManagement/ # 项目管理页面
+    ├── setting/           # 系统设置模块
+    │   ├── datasourceManagement/ # 数据源管理
+    │   ├── userManagement/       # 用户管理
+    │   ├── roleManagement/       # 角色管理
+    │   └── ...                   # 其他设置页面
+    ├── login/             # 登录相关页面
+    ├── error/             # 错误页面
+    └── index/             # 首页
+```
+
+#### `library/` - UI组件库
+```
+library/
+├── components/            # 封装的UI组件
+│   ├── VabApp/           # 应用容器组件
+│   ├── VabHeader/        # 头部组件
+│   ├── VabSideBar/       # 侧边栏组件
+│   ├── VabMenu/          # 菜单组件
+│   ├── VabTabs/          # 标签页组件
+│   ├── VabBreadcrumb/    # 面包屑组件
+│   ├── VabPagination/    # 分页组件
+│   ├── VabDialog/        # 对话框组件
+│   ├── VabQueryForm/     # 查询表单组件
+│   └── ...               # 其他UI组件
+├── layouts/              # 布局组件
+│   ├── index.vue         # 主布局
+│   ├── VabLayoutVertical/ # 垂直布局
+│   └── VabLayoutComprehensive/ # 综合布局
+├── plugins/              # 组件库插件
+│   ├── directive.ts      # 自定义指令
+│   ├── errorLog.ts       # 错误日志
+│   └── support.ts        # 支持工具
+└── styles/               # 组件库样式
+    ├── dark.scss         # 暗色主题
+    ├── plain.scss        # 简洁主题
+    ├── technology.scss   # 科技主题
+    └── ...               # 其他主题样式
+```
+
+#### `mock/` - Mock数据
+```
+mock/
+├── controller/           # Mock控制器
+│   ├── dataQuery.ts     # 数据查询Mock
+│   ├── user.ts          # 用户Mock
+│   └── ...              # 其他Mock
+├── utils/               # Mock工具
+│   └── index.ts         # Mock工具函数
+└── index.ts             # Mock入口文件
+```
+
+
+
+## Java 后端开发规范
+
+### 编码规范
 - 严格使用Java 8语法特性，不使用Java 9+特性
 - 类名使用PascalCase：`DataSourceController`, `UserService`
 - 方法和变量使用camelCase：`getUserById`, `userName`
@@ -81,15 +213,6 @@ public class UserController {
 - 字段映射使用`@TableField`注解
 - DTO类放在`Dto`包下，使用`@Data`、`@EqualsAndHashCode(callSuper=false)`注解
 
-### 数据源模块规范
-- 所有数据源实现必须继承相应的抽象类：
-  - `DataSourceClient` -> `CommonDataSourceClient`
-  - `DataSourceChannel` -> 特定数据源的Channel实现
-  - `DataSourceChannelFactory` -> 工厂模式实现
-
-- 连接参数类继承`BaseConnectionParam`
-- 数据源参数DTO继承`BaseDataSourceParamDTO`
-
 ### 安全认证规范
 - 使用JWT进行用户认证，工具类：`JWTUtils`
 - 密码加密使用`PasswordUtils.encryptPassword()`
@@ -98,101 +221,289 @@ public class UserController {
   - `LdapAuthenticator`：LDAP认证
 - 登录拦截器：`LoginHandlerInterceptor`
 
-### 配置规范
-- 配置文件使用`application-{profile}.properties`格式
-- 使用`@Value`注解注入配置属性
-- 常量定义在`Constants`类中
-- 枚举类型放在`enums`包下
-
-### 异常处理规范
-- 统一使用`RunTimeException`自定义异常
-- 异常处理工具：`ExceptionUtil`
-- 错误信息使用`StatusEnum`枚举定义
-
-### 工具类规范
-- JSON处理使用`JSONUtils`
-- 字符串工具使用`StringUtils` 
-- 断言工具使用`Asserts`
-- 分页工具使用`PageRows`
-
 ### 日志规范
 - 使用SLF4J接口：`private static final Logger logger = LoggerFactory.getLogger(ClassName.class);`
 - 日志级别：ERROR、WARN、INFO、DEBUG
 - 配置文件：`logback-spring.xml`
 - 访问日志使用AOP：`AccessLogAspect`
 
-### 测试规范
-- 测试类命名：`{ClassName}Test`
-- 使用JUnit 4框架
-- 测试方法使用`@Test`注解
-- 异步编程测试使用`CompletableFuture.runAsync()`（不是`supplyAsync()`）
+## Vue 前端开发规范
 
-## Maven依赖管理规范
+### 技术栈
+- **框架**: Vue 3 + Composition API + TypeScript
+- **构建工具**: Vite
+- **UI框架**: Element Plus
+- **样式**: SCSS
+- **状态管理**: Pinia
+- **字体**: Consolas (等宽字体)
 
-### 模块依赖原则
-- 父模块（pom类型）不应依赖子模块
-- 子模块必须正确依赖`datahub-datasource-api`
-- API模块必须在依赖它的模块之前构建
+### 文件命名规范
+- **组件文件**: PascalCase，如 `DatabaseTree.vue`
+- **页面文件**: kebab-case，如 `data-query/index.vue`
+- **工具文件**: camelCase，如 `dataQuery.ts`
+- **样式文件**: kebab-case，如 `database-tree.scss`
+- **API文件**: 按业务模块命名，如 `dataQuery.ts`、`userManagement.ts`
 
-### 构建顺序
-确保以下构建顺序：
-1. datahub-datasource-api
-2. datahub-datasource-{mysql,doris,starrocks}
-3. datahub-datasource-all
-4. 其他模块
+### Vue组件规范
 
-## 命名规范
+#### 组件结构
+```vue
+<template>
+  <!-- 模板内容 -->
+</template>
 
-### 文件命名
-- Controller：`{Entity}Controller.java`
-- Service接口：`{Entity}Service.java`
-- Service实现：`{Entity}ServiceImpl.java`
-- DAO接口：`{Entity}Mapper.java`
-- 实体类：`{Entity}.java`
-- DTO类：`{Entity}Dto.java`
+<script lang="ts" setup>
+// 1. 导入依赖
+import { ref, computed, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
 
-### 数据库命名
-- 表名：小写下划线分隔 `user_info`
-- 字段名：小写下划线分隔 `user_name`
-- 主键：统一使用`id`
+// 2. 定义Props
+interface Props {
+  title: string
+  data?: any[]
+}
+const props = withDefaults(defineProps<Props>(), {
+  data: () => []
+})
 
-### 接口路径命名
-- RESTful风格：`/api/{resources}`
-- 使用复数形式：`/api/users`, `/api/projects`
-- 动作使用HTTP方法：GET、POST、PUT、DELETE
+// 3. 定义Emits
+const emit = defineEmits<{
+  'update:modelValue': [value: any]
+  'change': [value: any]
+}>()
 
-## 代码质量要求
+// 4. 响应式数据
+const loading = ref(false)
+const items = ref<any[]>([])
 
-### 必须遵循
-- 所有public方法必须有javadoc注释
-- 使用Lombok注解减少样板代码：`@Data`, `@Service`, `@Controller`
-- 异常必须被适当处理，不允许空catch块
-- 数据库操作必须考虑事务性
-- 所有配置项必须有默认值
+// 5. 计算属性
+const filteredItems = computed(() => {
+  return items.value.filter(item => item.active)
+})
 
-### 禁止事项
+// 6. 方法定义
+const handleClick = () => {
+  // 处理逻辑
+}
+
+// 7. 生命周期
+onMounted(() => {
+  // 初始化逻辑
+})
+</script>
+
+<style lang="scss" scoped>
+// 组件样式
+</style>
+```
+
+#### 页面组件规范
+- **目录结构**: 按业务模块分组，如 `data-manage/`、`setting/`
+- **组件命名**: 使用PascalCase，如 `DataQuery.vue`
+- **自动组件**: 使用 `vabAutoComponents/` 存放自动生成的组件
+- **组件复用**: 公共组件放在 `src/components/` 或 `library/components/`
+
+#### TypeScript规范
+- 使用严格的TypeScript类型定义
+- 为所有Props、Emits、响应式数据定义类型
+- 使用接口定义复杂数据结构
+- API调用必须定义返回类型
+- 全局类型定义放在 `types/` 目录
+
+#### 样式规范
+- 使用SCSS预处理器
+- 优先使用scoped样式，避免全局污染
+- 使用BEM命名规范：`.block__element--modifier`
+- 颜色使用十六进制或RGB，保持一致性
+- 字体优先使用Consolas等宽字体
+- 响应式设计使用rem/em单位
+
+### API接口层规范
+- **文件组织**: 按业务模块命名，如 `dataQuery.ts`、`userManagement.ts`
+- **接口定义**: 使用TypeScript严格类型定义
+- **请求封装**: 统一使用 `request.ts` 工具
+- **错误处理**: 统一的错误处理机制
+
+```typescript
+// API文件示例 (src/api/dataQuery.ts)
+import request from '/@/utils/request'
+
+export interface QueryResult {
+  total: number
+  data: any[]
+}
+
+// 获取数据列表
+export const getDataList = (params: {
+  pageNo: number
+  pageSize: number
+}): Promise<ApiResponse<QueryResult>> => {
+  return request.get('/api/data/list', { params })
+}
+```
+
+### 状态管理规范
+- **Store模块**: 按功能模块划分，如 `user.ts`、`settings.ts`
+- **命名规范**: 使用camelCase命名actions和getters
+- **数据流**: 严格遵循单向数据流原则
+- **技术选型**: 使用Pinia进行状态管理
+- **模块划分**: Store按模块划分：`user`, `settings`, `dataSource`
+- **异步操作**: 使用Actions处理异步逻辑
+- **响应式数据**: 使用State管理响应式数据
+
+### 路由规范
+- **路由文件**: `src/router/index.ts`
+- **懒加载**: `component: () => import('/@/views/...')`
+- **路由守卫**: 权限验证、登录检查
+- **面包屑导航**: 使用meta信息
+
+### 工具函数规范
+- **分类明确**: 按功能分类，如网络请求、权限验证、加密等
+- **纯函数**: 工具函数应该是纯函数，避免副作用
+- **类型安全**: 所有工具函数必须有TypeScript类型定义
+
+### UI组件库规范
+- **组件前缀**: 所有组件以 `Vab` 开头
+- **功能单一**: 每个组件职责单一，高内聚低耦合
+- **样式隔离**: 使用scoped样式，避免样式污染
+- **主题支持**: 支持多主题切换
+
+### 配置文件规范
+- **环境配置**: 使用 `config/` 目录管理不同环境配置
+- **网络配置**: `net.config.ts` 管理API地址和代理配置
+- **主题配置**: `theme.config.ts` 管理主题相关配置
+- **应用设置**: `setting.config.ts` 管理应用级别设置
+
+### 构建和部署规范
+- **构建工具**: 使用Vite作为构建工具
+- **环境区分**: 支持开发、测试、生产环境配置
+- **代码分割**: 使用路由懒加载实现代码分割
+- **资源优化**: 图片压缩、代码压缩、Tree Shaking
+
+### 类型定义规范
+- **全局类型**: 在 `types/` 目录定义全局TypeScript类型
+- **API类型**: API接口的请求和响应类型定义
+- **组件类型**: 组件的Props和Emits类型定义
+- **路由类型**: 路由相关的类型定义
+
+## 代码格式化配置
+
+### Prettier配置
+```json
+{
+  "singleQuote": true,
+  "semi": false,
+  "trailingComma": "none",
+  "printWidth": 100,
+  "tabWidth": 2,
+  "endOfLine": "auto"
+}
+```
+
+### ESLint规则
+```json
+{
+  "rules": {
+    "@typescript-eslint/explicit-function-return-type": "warn",
+    "@typescript-eslint/no-explicit-any": "warn",
+    "@typescript-eslint/no-unused-vars": "error",
+    "vue/multi-word-component-names": "error",
+    "vue/no-unused-components": "error",
+    "vue/require-default-prop": "warn"
+  }
+}
+```
+
+## 提交规范
+
+### Git提交格式
+```
+type(scope): description
+
+[optional body]
+
+[optional footer]
+```
+
+### 提交类型
+- `feat`: 新功能
+- `fix`: 修复bug
+- `docs`: 文档更新
+- `style`: 代码格式化
+- `refactor`: 代码重构
+- `test`: 测试相关
+- `chore`: 构建/工具相关
+
+### 示例
+```
+feat(api): 添加数据查询接口
+
+- 实现getCatalogList方法
+- 添加懒加载支持
+- 完善错误处理
+
+Closes #123
+```
+
+## 性能优化规范
+
+### Java后端性能优化
+- **数据库优化**: 查询使用分页（`PageHelper`）
+- **数据处理**: 大量数据处理考虑使用流式处理
+- **缓存策略**: 使用Spring Cache抽象
+- **连接池**: 使用HikariCP连接池
+
+### Vue前端性能优化
+- **组件优化**: 组件懒加载和异步组件
+- **资源优化**: 图片懒加载和压缩
+- **路由优化**: 路由懒加载
+- **响应式优化**: 合理使用computed和watch
+- **数据优化**: 避免不必要的响应式数据
+
+## 测试规范
+
+### Java后端测试
+- **测试命名**: 测试类命名：`{ClassName}Test`
+- **测试框架**: 使用JUnit 4框架
+- **测试注解**: 测试方法使用`@Test`注解
+- **异步测试**: 异步编程测试使用`CompletableFuture.runAsync()`
+
+### Vue前端测试
+- **单元测试**: Vitest
+- **组件测试**: Vue Test Utils
+- **E2E测试**: Playwright
+
+## 开发禁止事项
+
+### Java后端禁止事项
 - 禁止在代码中硬编码数据库连接信息
 - 禁止使用`System.out.println()`，必须使用日志框架
 - 禁止在Controller层直接操作数据库
 - 禁止在循环中进行数据库操作
 - 禁止忽略异常（空catch块）
-- 禁止使用废弃的API（已标记@Deprecated）
 
-### 性能考虑
-- 数据库查询使用分页：`PageHelper`
-- 大量数据处理考虑使用流式处理
-- 缓存使用Spring Cache抽象
-- 连接池使用HikariCP
+### Vue前端禁止事项
+- 禁止直接操作DOM，使用Vue的响应式系统
+- 禁止使用var声明变量，使用const/let
+- 禁止在模板中进行复杂逻辑运算
+- 禁止直接修改Props数据
+- 禁止在setup中使用this
 
 ## IDE配置建议
+
+### 推荐插件
+- **VSCode**: 
+  - Vue Language Features (Volar)
+  - TypeScript Vue Plugin (Volar)
+  - ESLint
+  - Prettier
+  - Auto Rename Tag
+
+### 配置
 - 代码格式化：使用项目统一的代码格式配置
 - 导入优化：自动移除未使用的import
 - 编码：UTF-8
 - 行结束符：LF（Unix风格）
-
-## 版本控制规范
-- 提交信息格式：`[模块] 功能描述`
-- 分支命名：`feature/功能名`, `bugfix/问题描述`
-- 合并前必须通过`mvn clean install`构建测试
+- Tab大小：2空格
 
 遵循以上规范可以确保代码质量、项目结构清晰，以及团队协作的一致性。

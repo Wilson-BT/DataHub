@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+
+<mapper namespace="com.dpline.dao.mapper.DataSourceUserRelationMapper">
+    
+    <!-- 基础字段SQL片段 -->
+    <sql id="baseSql">
+        ${alias}.id,
+        ${alias}.datasource_id,
+        ${alias}.user_id,
+        ${alias}.status,
+        ${alias}.create_time,
+        ${alias}.update_time
+    </sql>
+
+    <!-- 根据数据源ID查询用户关系列表 -->
+    <select id="queryByDataSourceId" resultType="com.dpline.dao.entity.DataSourceUserRelation">
+        select
+        <include refid="baseSql">
+            <property name="alias" value="dsur"/>
+        </include>
+        from dt_datasource_user_relation dsur
+        where dsur.datasource_id = #{dataSourceId}
+    </select>
+
+    <!-- 根据用户ID查询数据源关系列表 -->
+    <select id="queryByUserId" resultType="com.dpline.dao.entity.DataSourceUserRelation">
+        select
+        <include refid="baseSql">
+            <property name="alias" value="dsur"/>
+        </include>
+        from dt_datasource_user_relation dsur
+        where dsur.user_id = #{userId}
+    </select>
+
+    <!-- 根据数据源ID和用户ID查询关系 -->
+    <select id="queryByDataSourceIdAndUserId" resultType="com.dpline.dao.entity.DataSourceUserRelation">
+        select
+        <include refid="baseSql">
+            <property name="alias" value="dsur"/>
+        </include>
+        from dt_datasource_user_relation dsur
+        where dsur.datasource_id = #{dataSourceId} and dsur.user_id = #{userId}
+    </select>
+
+    <!-- 根据数据源ID删除所有关系 -->
+    <delete id="deleteByDataSourceId">
+        delete from dt_datasource_user_relation
+        where datasource_id = #{dataSourceId}
+    </delete>
+
+    <!-- 根据用户ID删除所有关系 -->
+    <delete id="deleteByUserId">
+        delete from dt_datasource_user_relation
+        where user_id = #{userId}
+    </delete>
+
+    <!-- 批量插入数据源用户关系 -->
+    <insert id="batchInsert">
+        insert into dt_datasource_user_relation 
+        (id, datasource_id, user_id, status, create_time, update_time)
+        values
+        <foreach collection="relations" item="relation" separator=",">
+            (#{relation.id}, #{relation.dataSourceId}, #{relation.userId}, 
+             #{relation.status}, #{relation.createTime}, #{relation.updateTime})
+        </foreach>
+    </insert>
+
+    <!-- 检查数据源用户关系是否存在 -->
+    <select id="checkExists" resultType="integer">
+        select count(1)
+        from dt_datasource_user_relation
+        where datasource_id = #{dataSourceId} and user_id = #{userId}
+    </select>
+
+</mapper> 

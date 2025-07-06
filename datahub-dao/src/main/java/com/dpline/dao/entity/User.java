@@ -12,7 +12,7 @@ import java.util.Date;
 
 @Data
 @TableName("dt_user")
-public class User extends GenericModel{
+public class User extends GenericModel {
 
     @TableField("user_name")
     private String userName;

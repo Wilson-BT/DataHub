@@ -1,7 +1,11 @@
 package com.dpline.api.service;
 
 import com.dpline.api.config.Result;
+import com.dpline.api.request.SqlExecuteRequest;
+import com.dpline.dao.Dto.TreeNode;
 
+import javax.servlet.http.HttpServletResponse;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 
 /**
@@ -12,16 +16,6 @@ import java.util.concurrent.ExecutionException;
  */
 public interface DataQueryService {
 
-    /**
-     * 执行SQL查询
-     *
-     * @param dataSourceId 数据源ID
-     * @param sql SQL语句
-     * @param pageNo 页码
-     * @param pageSize 页大小
-     * @return 查询结果
-     */
-    Result<Object> executeQuery(Long dataSourceId, String sql, Integer pageNo, Integer pageSize) throws ExecutionException;
 
     /**
      * 获取数据库列表
@@ -62,15 +56,6 @@ public interface DataQueryService {
     Result<Object> previewTableData(Long dataSourceId, String database, String tableName, Integer limit) throws ExecutionException;
 
     /**
-     * 验证SQL语法
-     *
-     * @param dataSourceId 数据源ID
-     * @param sql SQL语句
-     * @return 验证结果
-     */
-    Result<Object> validateSql(Long dataSourceId, String sql) throws ExecutionException;
-
-    /**
      * 获取查询历史
      *
      * @param pageNo 页码
@@ -98,6 +83,13 @@ public interface DataQueryService {
      */
     Result<Object> getConnectionStatus(Long dataSourceId) throws ExecutionException;
 
+    /**
+     * 执行SQL查询（支持catalog）
+     *
+     * @param sqlExecuteRequest 数据源ID
+     * @return 查询结果
+     */
+    Result<Object> executeSql(SqlExecuteRequest sqlExecuteRequest) throws ExecutionException;
 
     /**
      * 获取数据库树
@@ -106,4 +98,39 @@ public interface DataQueryService {
      * @return 数据库树
      */
     Result<Object> getDatabaseTree(Long dataSourceId) throws ExecutionException;
-} 
+
+    /**
+     * 获取Catalog列表
+     *
+     * @param dataSourceId 数据源ID
+     * @return Catalog列表
+     */
+    Result<Object> getCatalogList(Long dataSourceId);
+
+    /**
+     * 获取数据库列表
+     *
+     * @param dataSourceId 数据源ID
+     * @param catalog catalog名称
+     * @return 数据库列表
+     */
+    Result<Object> getDatabaseList(Long dataSourceId, String catalog);
+
+    /**
+     * 获取表和视图列表
+     *
+     * @param dataSourceId 数据源ID
+     * @param catalog catalog名称
+     * @param database 数据库名称
+     * @return 表和视图列表
+     */
+    Result<Object> getTablesAndViews(Long dataSourceId, String catalog, String database,String catalogType);
+
+    Result<Object> getTablePreview(Long dataSourceId, String catalog, String database, String tableName, Integer limit);
+
+    Result<Object> getTableStructure(Long dataSourceId, String catalog, String catalogType, String database, String tableName) throws ExecutionException;
+
+    Result<Object> getTableDDL(Long dataSourceId, String catalog, String database, String tableName);
+
+    void downloadSqlExecute(SqlExecuteRequest request, HttpServletResponse response);
+}

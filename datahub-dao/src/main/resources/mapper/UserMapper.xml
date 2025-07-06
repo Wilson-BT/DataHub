@@ -80,6 +80,25 @@
           and u.user_code like concat(#{userCode},'%')
         </if>
     </select>
+    <select id="queryAuthedUserByDataSourceId" resultType="com.dpline.dao.entity.User">
+        select
+            <include refid="baseSql"><property name="alias" value="u"/></include>
+        from dt_user u
+        where id in ( select user_id from dt_datasource_user_relation where #{dataSourceId})
+        or role_id = 1
+    </select>
+    <select id="queryUnAuthedUserByDataSourceId" resultType="com.dpline.dao.entity.User">
+        select
+        <include refid="baseSql"><property name="alias" value="u"/></include>
+        from dt_user u
+        where id not in ( select user_id from dt_datasource_user_relation where #{dataSourceId}) and role_id != 1
+    </select>
+    <select id="querySuperUsers" resultType="com.dpline.dao.entity.User">
+        select
+        <include refid="baseSql"><property name="alias" value="u"/></include>
+        from dt_user u
+        where u.role_id = #{roleId, jdbcType=BIGINT}
+    </select>
 
 </mapper>
 

@@ -1,9 +1,52 @@
 package com.dpline.api.service.impl;
+import com.dpline.api.request.SqlExecuteRequest;
+import com.dpline.api.tablequery.JdbcResult;
+import com.dpline.api.tablequery.OriginResultSet;
+import com.dpline.api.tablequery.TableQueryProxy;
+import com.dpline.api.tablequery.TableQuerySql;
+import com.dpline.api.utils.SqlQueryDownloadTool;
+import com.dpline.common.enums.CatalogType;
+import com.dpline.common.enums.CategoryType;
+import com.dpline.common.enums.FileType;
+import com.dpline.common.enums.ResultStatus;
+import com.dpline.common.utils.ExceptionUtil;
+import com.dpline.common.utils.StringUtils;
+import com.dpline.dao.Dto.SqlQueryResult;
+import com.dpline.dao.Dto.TableColumnDto;
+import com.dpline.dao.Dto.TableStructureDto;
+import com.dpline.dao.Dto.TablePreviewDto;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.dpline.api.config.Result;
+import com.dpline.api.enums.StatusEnum;
 import com.dpline.api.service.DataQueryService;
+import com.dpline.common.enums.DbType;
+import com.dpline.common.utils.Asserts;
+import com.dpline.dao.Dto.TreeNode;
+import com.dpline.dao.entity.DataSource;
+import com.dpline.dao.mapper.DataSourceMapper;
+import com.dpline.datasource.ConnectionParam;
+import com.dpline.datasource.provider.DataSourceClientProvider;
+import com.dpline.datasource.util.DataSourceUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import javax.servlet.http.HttpServletResponse;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.HashMap;
+import java.util.Map;
+
+import static com.dpline.api.tablequery.TableQuerySql.getTableDDLQuerySql;
 
 /**
  * 数据查询服务接口
@@ -14,18 +57,139 @@ import java.util.concurrent.ExecutionException;
 @Service
 public class DataQueryServiceImpl implements DataQueryService {
 
+    private static final Logger logger = LoggerFactory.getLogger(DataQueryServiceImpl.class);
+
+    @Autowired
+    private DataSourceMapper dataSourceMapper;
+
     /**
-     * 执行SQL查询
+     * 执行SQL查询（支持catalog）
      *
-     * @param dataSourceId 数据源ID
-     * @param sql SQL语句
-     * @param pageNo 页码
-     * @param pageSize 页大小
+     * @param sqlExecuteRequest 数据源ID
      * @return 查询结果
      */
-    public Result<Object> executeQuery(Long dataSourceId, String sql, Integer pageNo, Integer pageSize) throws ExecutionException{
+    @Override
+    public Result<Object> executeSql(SqlExecuteRequest sqlExecuteRequest) {
+        long dataSourceId = sqlExecuteRequest.getDataSourceId();
+        String catalog = sqlExecuteRequest.getCatalog();
+        String sql = sqlExecuteRequest.getSql();
+        int limit = sqlExecuteRequest.getLimit();
+        // 参数校验
+        if (Asserts.isNull(dataSourceId)) {
+            logger.error("数据源ID不能为空");
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+        if (StringUtils.isBlank(sql)) {
+            logger.error("SQL语句不能为空");
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+        if (StringUtils.isBlank(catalog)) {
+            logger.error("Catalog不能为空");
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+        // 默认限制条数
+        if (limit <= 0) {
+            limit = 100; // 默认100条
+        }
+        if (limit > 1000) {
+            limit = 1000;
+        }
+        // 查询数据源信息
+        DataSource dataSource = dataSourceMapper.selectById(dataSourceId);
+        if (Asserts.isNull(dataSource)) {
+            logger.error("数据源不存在，dataSourceId: {}", dataSourceId);
+            return Result.error(StatusEnum.DATASOURCE_NOT_EXIST);
+        }
+        SqlQueryResult sqlQueryResult = new SqlQueryResult();
+        try {
+            // 执行SQL查询
+            long startTime = System.currentTimeMillis();
+            sqlQueryResult = executeSqlQuery(dataSource, catalog, sql, limit);
+            // 如果为空，说明没有select语句
+            long executionTime = System.currentTimeMillis() - startTime;
+            // 添加执行时间到结果
+            sqlQueryResult.setExecutionTime(executionTime);
+            logger.info("成功执行SQL查询，耗时: {}ms", executionTime);
+            return Result.success(sqlQueryResult);
+        } catch (Exception e) {
+            logger.error("执行SQL查询失败，dataSourceId: {}, catalog: {}, sql: {}", dataSourceId, catalog, sql, e);
+            sqlQueryResult.setErrorMsg(e.getMessage());
+            sqlQueryResult.setStatus(ResultStatus.FAILED);
+            return Result.success(sqlQueryResult);
+        }
+    }
+
+    /**
+     * 执行SQL查询的具体实现
+     */
+    private SqlQueryResult executeSqlQuery(DataSource dataSource, String catalog, String sql, Integer limit) throws Exception {
+        // 如果数据库不为空，设置当前使用的数据库
+        String executeSql = sql;
+        if (StringUtils.isNotBlank(catalog)) {
+            executeSql = "set catalog " + catalog + ";" + executeSql;
+        }
+        // 使用已存在的工具类执行查询
+        TableQueryProxy<SqlQueryResult> sqlExecutor = new TableQueryProxy<>();
+        // 结果处理函数
+        Function<ResultSet, SqlQueryResult> resultHandler = rs -> {
+            SqlQueryResult sqlQueryResult = new SqlQueryResult();
+            List<String> columns = new ArrayList<>();
+            List<List<Object>> rows = new ArrayList<>();
+            try {
+                // 如果结果为空，那么则表示没有查询语句
+                if (Asserts.isNull(rs)) {
+                    sqlQueryResult.setStatus(ResultStatus.SUCCESS);
+                    return sqlQueryResult;
+                }
+                // 获取列信息
+                ResultSetMetaData metaData = rs.getMetaData();
+                int columnCount = metaData.getColumnCount();
+                
+                for (int i = 1; i <= columnCount; i++) {
+                    columns.add(metaData.getColumnLabel(i));
+                }
+                
+                // 读取行数据
+                long rowCount = 0;
+                while (rs.next()) {
+                    List<Object> row = new ArrayList<>();
+                    for (int i = 1; i <= columnCount; i++) {
+                        Object value = rs.getObject(i);
+                        // 处理特殊类型
+                        if (value == null) {
+                            row.add(null);
+                        } else if (value instanceof java.sql.Timestamp || 
+                                 value instanceof java.sql.Date || 
+                                 value instanceof java.sql.Time) {
+                            row.add(value.toString());
+                        } else {
+                            row.add(value);
+                        }
+                    }
+                    rows.add(row);
+                    rowCount++;
+                }
+                sqlQueryResult.setStatus(ResultStatus.SUCCESS);
+                sqlQueryResult.setColumns(columns);
+                sqlQueryResult.setRows(rows);
+                sqlQueryResult.setTotal(rowCount);
+            } catch (SQLException e) {
+                logger.error("处理SQL查询结果失败", e);
+                throw new RuntimeException("处理SQL查询结果失败", e);
+            } finally {
+                try {
+                    if (rs != null){
+                        rs.close();
+                    }
+                } catch (SQLException e) {
+                    logger.error("关闭ResultSet失败", e);
+                }
+            }
+            return sqlQueryResult;
+        };
         
-        return Result.success(null);
+        // 执行查询并返回结果,结果可能为空
+        return sqlExecutor.executeMutilSql(dataSource, executeSql, limit, resultHandler);
     }
 
     /**
@@ -75,15 +239,131 @@ public class DataQueryServiceImpl implements DataQueryService {
     }
 
     /**
-     * 验证SQL语法
+     * 验证SQL语法（支持catalog）
      *
      * @param dataSourceId 数据源ID
+     * @param catalog 目录名称
      * @param sql SQL语句
      * @return 验证结果
      */
-    public Result<Object> validateSql(Long dataSourceId, String sql) throws ExecutionException{
-        return Result.success(null);
-    }
+//    @Override
+//    public Result<Object> validateSqlWithCatalog(Long dataSourceId, String catalog, String sql) throws ExecutionException {
+//        try {
+//            // 参数校验
+//            if (Asserts.isNull(dataSourceId)) {
+//                logger.error("数据源ID不能为空");
+//                return Result.error(StatusEnum.SELECT_EXCEPTION);
+//            }
+//            if (StringUtils.isBlank(sql)) {
+//                logger.error("SQL语句不能为空");
+//                return Result.error(StatusEnum.SELECT_EXCEPTION);
+//            }
+//            if (StringUtils.isBlank(catalog)) {
+//                logger.error("Catalog不能为空");
+//                return Result.error(StatusEnum.SELECT_EXCEPTION);
+//            }
+//
+//            // 查询数据源信息
+//            DataSource dataSource = dataSourceMapper.selectById(dataSourceId);
+//            if (Asserts.isNull(dataSource)) {
+//                logger.error("数据源不存在，dataSourceId: {}", dataSourceId);
+//                return Result.error(StatusEnum.DATASOURCE_NOT_EXIST);
+//            }
+//
+//            // 将SQL包装为验证语法的格式
+//            String validateSql = "EXPLAIN " + sql;
+//
+//            try {
+//                // 执行验证
+//                TableQueryExecutor<Map<String, Object>> sqlExecutor = new TableQueryExecutor<>();
+//                Function<ResultSet, Map<String, Object>> resultHandler = rs -> {
+//                    // 如果能执行到这里，说明SQL语法正确
+//                    Map<String, Object> result = new HashMap<>();
+//                    result.put("valid", true);
+//                    return result;
+//                };
+//
+//                // 执行解释查询
+//                Map<String, Object> result = sqlExecutor.executeQuery(dataSource, validateSql, resultHandler);
+//                result.put("valid", true);
+//
+//                logger.info("SQL语法验证通过: {}", sql);
+//                return Result.success(result);
+//            } catch (Exception e) {
+//                // 如果执行出错，说明SQL语法有问题
+//                logger.warn("SQL语法验证失败: {}, 错误: {}", sql, e.getMessage());
+//                Map<String, Object> result = new HashMap<>();
+//                result.put("valid", false);
+//                result.put("message", e.getMessage());
+//                return Result.success(result);
+//            }
+//
+//        } catch (Exception e) {
+//            logger.error("验证SQL语法失败，dataSourceId: {}, catalog: {}, sql: {}", dataSourceId, catalog, sql, e);
+//            return Result.error(StatusEnum.SELECT_EXCEPTION.getCode(), e.getMessage());
+//        }
+//    }
+    
+//    /**
+//     * 验证SQL语法
+//     *
+//     * @param dataSourceId 数据源ID
+//     * @param sql SQL语句
+//     * @return 验证结果
+//     */
+//    @Override
+//    public Result<Object> validateSql(Long dataSourceId, String sql) throws ExecutionException {
+//        try {
+//            // 参数校验
+//            if (Asserts.isNull(dataSourceId)) {
+//                logger.error("数据源ID不能为空");
+//                return Result.error(StatusEnum.SELECT_EXCEPTION);
+//            }
+//            if (StringUtils.isBlank(sql)) {
+//                logger.error("SQL语句不能为空");
+//                return Result.error(StatusEnum.SELECT_EXCEPTION);
+//            }
+//
+//            // 查询数据源信息
+//            DataSource dataSource = dataSourceMapper.selectById(dataSourceId);
+//            if (Asserts.isNull(dataSource)) {
+//                logger.error("数据源不存在，dataSourceId: {}", dataSourceId);
+//                return Result.error(StatusEnum.DATASOURCE_NOT_EXIST);
+//            }
+//
+//            // 将SQL包装为验证语法的格式
+//            String validateSql = "EXPLAIN " + sql;
+//
+//            try {
+//                // 执行验证
+//                TableQueryExecutor<Map<String, Object>> sqlExecutor = new TableQueryExecutor<>();
+//                Function<ResultSet, Map<String, Object>> resultHandler = rs -> {
+//                    // 如果能执行到这里，说明SQL语法正确
+//                    Map<String, Object> result = new HashMap<>();
+//                    result.put("valid", true);
+//                    return result;
+//                };
+//
+//                // 执行解释查询
+//                Map<String, Object> result = sqlExecutor.executeQuery(dataSource, validateSql, resultHandler);
+//                result.put("valid", true);
+//
+//                logger.info("SQL语法验证通过: {}", sql);
+//                return Result.success(result);
+//            } catch (Exception e) {
+//                // 如果执行出错，说明SQL语法有问题
+//                logger.warn("SQL语法验证失败: {}, 错误: {}", sql, e.getMessage());
+//                Map<String, Object> result = new HashMap<>();
+//                result.put("valid", false);
+//                result.put("message", e.getMessage());
+//                return Result.success(result);
+//            }
+//
+//        } catch (Exception e) {
+//            logger.error("验证SQL语法失败，dataSourceId: {}, sql: {}", dataSourceId, sql, e);
+//            return Result.success(e.getMessage());
+//        }
+//    }
 
     /**
      * 获取查询历史
@@ -135,4 +415,676 @@ public class DataQueryServiceImpl implements DataQueryService {
 
             return Result.success(null);
         }
+
+    /**
+     * 获取Catalog列表
+     * 主要支持StarRocks数据源类型
+     * 
+     * @param dataSourceId 数据源ID
+     * @return Catalog列表结果
+     */
+    @Override
+    public Result<Object> getCatalogList(Long dataSourceId) {
+        try {
+            // 参数校验
+            if (Asserts.isNull(dataSourceId)) {
+                logger.error("数据源ID不能为空");
+                return Result.error(StatusEnum.SELECT_EXCEPTION);
+            }
+
+            // 查询数据源信息
+            DataSource dataSource = dataSourceMapper.selectById(dataSourceId);
+            if (Asserts.isNull(dataSource)) {
+                logger.error("数据源不存在，dataSourceId: {}", dataSourceId);
+                return Result.error(StatusEnum.DATASOURCE_NOT_EXIST);
+            }
+
+            // 获取数据库类型
+            DbType dbType = DbType.valueOf(dataSource.getType());
+            logger.info("查询Catalog列表，数据源类型: {}", dbType);
+
+             // 检查是否支持catalog概念（主要是StarRocks）
+             if (!isSupportCatalog(dbType)) {
+                 logger.warn("数据源类型 {} 不支持catalog概念", dbType);
+                 return Result.error(StatusEnum.SELECT_EXCEPTION);
+             }
+
+            // 解析连接参数
+            ConnectionParam connectionParam = DataSourceUtils.buildConnectionParams(dbType, dataSource.getConnectionParams());
+            
+            // 获取catalog列表
+            List<TreeNode> catalogList = queryCatalogList(dbType, connectionParam);
+            
+            logger.info("成功获取到 {} 个catalog", catalogList.size());
+            return Result.success(catalogList);
+
+            } catch (Exception e) {
+             logger.error("获取catalog列表失败，dataSourceId: {}", dataSourceId, e);
+             return Result.error(StatusEnum.SELECT_EXCEPTION);
+         }
+    }
+
+    /**
+     * 检查数据源类型是否支持catalog概念
+     */
+    private boolean isSupportCatalog(DbType dbType) {
+        // 目前主要支持StarRocks和Doris
+        return dbType == DbType.STARROCKS || dbType == DbType.DORIS;
+    }
+
+    /**
+     * 查询catalog列表
+     */
+    private List<TreeNode> queryCatalogList(DbType dbType, ConnectionParam connectionParam) throws ExecutionException {
+        List<TreeNode> catalogList = new ArrayList<>();
+        
+        try (Connection connection = DataSourceClientProvider.getInstance().getConnection(dbType, connectionParam)) {
+            String sql = getCatalogQuerySql(dbType);
+            logger.info("执行查询catalog的SQL: {}", sql);
+            
+            try (PreparedStatement statement = connection.prepareStatement(sql);
+                 ResultSet resultSet = statement.executeQuery()) {
+                
+                while (resultSet.next()) {
+                    String catalogName = resultSet.getString(1);
+                    String catalogType = resultSet.getString(2);
+                    TreeNode catalog = TreeNode.createCatalogNode(catalogName,catalogType);
+                    catalogList.add(catalog);
+                }
+            }
+        } catch (SQLException e) {
+            logger.error("查询catalog列表SQL执行失败", e);
+            throw new RuntimeException("查询catalog列表失败: " + e.getMessage(), e);
+        }
+        
+        return catalogList;
+    }
+
+    /**
+     * 根据数据库类型获取查询catalog的SQL
+     */
+    private String getCatalogQuerySql(DbType dbType) {
+        switch (dbType) {
+            case STARROCKS:
+            case DORIS:
+                return "SHOW CATALOGS";
+            default:
+                throw new UnsupportedOperationException("不支持的数据库类型: " + dbType);
+        }
+    }
+
+    /**
+     * 获取数据库列表
+     * 根据catalog获取对应的数据库列表
+     * 
+     * @param dataSourceId 数据源ID
+     * @param catalog catalog名称
+     * @return 数据库列表结果
+     */
+    @Override
+    public Result<Object> getDatabaseList(Long dataSourceId, String catalog) {
+        try {
+            // 参数校验
+            if (Asserts.isNull(dataSourceId)) {
+                logger.error("数据源ID不能为空");
+                return Result.error(StatusEnum.SELECT_EXCEPTION);
+            }
+
+            // 查询数据源信息
+            DataSource dataSource = dataSourceMapper.selectById(dataSourceId);
+            if (Asserts.isNull(dataSource)) {
+                logger.error("数据源不存在，dataSourceId: {}", dataSourceId);
+                return Result.error(StatusEnum.DATASOURCE_NOT_EXIST);
+            }
+
+            // 获取数据库类型
+            DbType dbType = DbType.valueOf(dataSource.getType());
+            logger.info("查询数据库列表，数据源类型: {}, catalog: {}", dbType, catalog);
+
+            // 检查是否支持catalog概念
+            if (!isSupportCatalog(dbType)) {
+                logger.warn("数据源类型 {} 不支持catalog概念", dbType);
+                return Result.error(StatusEnum.SELECT_EXCEPTION);
+            }
+
+            // 解析连接参数
+            ConnectionParam connectionParam = DataSourceUtils.buildConnectionParams(dbType, dataSource.getConnectionParams());
+            
+            // 获取数据库列表
+            List<TreeNode> databaseList = queryDatabaseList(dbType, connectionParam, catalog);
+            
+            logger.info("成功获取到 {} 个数据库", databaseList.size());
+            return Result.success(databaseList);
+
+        } catch (Exception e) {
+            logger.error("获取数据库列表失败，dataSourceId: {}, catalog: {}", dataSourceId, catalog, e);
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+    }
+
+    /**
+     * 查询数据库列表
+     */
+    private List<TreeNode> queryDatabaseList(DbType dbType, ConnectionParam connectionParam, String catalog) throws ExecutionException {
+        List<TreeNode> databaseList = new ArrayList<>();
+        
+        try (Connection connection = DataSourceClientProvider.getInstance().getConnection(dbType, connectionParam)) {
+            String sql = getDatabaseQuerySql(dbType, catalog);
+            logger.info("执行查询数据库的SQL: {}", sql);
+            
+            try (PreparedStatement statement = connection.prepareStatement(sql);
+                 ResultSet resultSet = statement.executeQuery()) {
+                
+                while (resultSet.next()) {
+                    String databaseName = resultSet.getString(1);
+                    TreeNode database = TreeNode.createDatabaseNode(catalog,databaseName);
+                    databaseList.add(database);
+                }
+            }
+        } catch (SQLException e) {
+            logger.error("查询数据库列表SQL执行失败", e);
+            throw new RuntimeException("查询数据库列表失败: " + e.getMessage(), e);
+        }
+        
+        return databaseList;
+    }
+
+    /**
+     * 根据数据库类型获取查询数据库的SQL
+     */
+    private String getDatabaseQuerySql(DbType dbType, String catalog) {
+        switch (dbType) {
+            case STARROCKS:
+            case DORIS:
+                return "SHOW DATABASES FROM " + catalog;
+            default:
+                throw new UnsupportedOperationException("不支持的数据库类型: " + dbType);
+        }
+    }
+
+    /**
+     * 获取表和视图列表
+     * 根据catalog和database获取对应的表和视图列表
+     * 
+     * @param dataSourceId 数据源ID
+     * @param catalog catalog名称
+     * @param database 数据库名称
+     * @return 表和视图列表结果
+     */
+    @Override
+    public Result<Object> getTablesAndViews(Long dataSourceId, String catalog, String database,String catalogType) {
+        try {
+            // 参数校验
+            if (Asserts.isNull(dataSourceId)) {
+                logger.error("数据源ID不能为空");
+                return Result.error(StatusEnum.SELECT_EXCEPTION);
+            }
+            if (Asserts.isNullString(catalog)) {
+                logger.error("catalog不能为空");
+                return Result.error(StatusEnum.SELECT_EXCEPTION);
+            }
+            if (Asserts.isNullString(database)) {
+                logger.error("database不能为空");
+                return Result.error(StatusEnum.SELECT_EXCEPTION);
+            }
+
+            // 查询数据源信息
+            DataSource dataSource = dataSourceMapper.selectById(dataSourceId);
+            if (Asserts.isNull(dataSource)) {
+                logger.error("数据源不存在，dataSourceId: {}", dataSourceId);
+                return Result.error(StatusEnum.DATASOURCE_NOT_EXIST);
+            }
+
+            // 获取表和视图列表
+            List<TreeNode> tablesAndViews = queryTablesAndViews(dataSource, catalog, database,catalogType);
+            
+            logger.info("成功获取到 {} 个表和视图", tablesAndViews.size());
+            return Result.success(tablesAndViews);
+
+        } catch (Exception e) {
+            logger.error("获取表和视图列表失败，dataSourceId: {}, catalog: {}, database: {}", dataSourceId, catalog, database, e);
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+    }
+
+    /**
+     * 查询表和视图列表
+     */
+    private List<TreeNode> queryTablesAndViews(DataSource dataSource,String catalog, String database, String catalogType) throws Exception {
+        List<TreeNode> result = new ArrayList<>();
+        // 创建分类节点
+        TreeNode tablesCategory = TreeNode.createCategoryNode(catalog,CategoryType.TABLES,database);
+        TreeNode viewsCategory = TreeNode.createCategoryNode(catalog,CategoryType.VIEWS,database);
+        result.add(tablesCategory);
+        result.add(viewsCategory);
+        // 然后加载表和视图
+        TableQueryProxy<List<String>> stringTableQueryExecutor = new TableQueryProxy<>();
+        // 查询表列表
+        String tableQuerySql = "";
+        String viewsSql = "";
+        // 内部库，只能用internal
+        if (CatalogType.INTERNAL.getType().equalsIgnoreCase(catalogType)){
+            viewsSql = getViewsQuerySql(catalog, database);
+            // table sql预先初始化
+            tableQuerySql = getInternalTablesQuerySql(catalog, database);
+        } else {
+            tableQuerySql = getTablesQuerySql(catalog, database);
+        }
+        logger.info("执行查询表的SQL: {}", tableQuerySql);
+        Function<ResultSet, List<String>> tableResultHandler = rs -> {
+            List<String> tablesStrList = new ArrayList<>();
+            try {
+                while (rs.next()) {
+                    tablesStrList.add(rs.getString(1));
+                }
+            } catch (SQLException e) {
+                logger.error("处理表查询结果时出错", e);
+                throw new RuntimeException("处理表查询结果时出错", e);
+            }finally {
+                try {
+                    rs.close();
+                } catch (SQLException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+            return tablesStrList;
+        };
+        List<String> tablesStrList = stringTableQueryExecutor.executeQuery(dataSource, tableQuerySql, tableResultHandler);
+        List<TreeNode> tables = tablesStrList.stream()
+                .map(tableName -> {return TreeNode.createTableNode(catalog, database, catalogType, tableName);})
+                .collect(Collectors.toList());
+        // 只有当有表时才添加表分类
+        if (!tables.isEmpty()) {
+            tablesCategory.setChildren(tables);
+        }
+        // 如果不是内部表，直接返回
+        if (!CatalogType.INTERNAL.getType().equalsIgnoreCase(catalogType)){
+            return result;
+        }
+        // 如果是内部表，则继续查询视图
+        logger.info("执行查询视图的SQL: {}", viewsSql);
+        Function<ResultSet, List<String>> viewResultHandler = rs -> {
+            List<String> viewsStrList = new ArrayList<>();
+            try {
+                while (rs.next()) {
+                    viewsStrList.add(rs.getString(1));
+                }
+            } catch (SQLException e) {
+                throw new RuntimeException(e);
+            } finally {
+                try {
+                    rs.close();
+                } catch (SQLException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+            return viewsStrList;
+        };
+        List<String> viewsStrList = stringTableQueryExecutor.executeQuery(dataSource, viewsSql, viewResultHandler);
+        List<TreeNode> views = viewsStrList.stream()
+                .map(viewName -> {return TreeNode.createViewNode(catalog,database,catalogType,viewName);})
+                .collect(Collectors.toList());
+        // 只有当有视图时才添加视图分类
+        if (!views.isEmpty()) {
+            viewsCategory.setChildren(views);
+        }
+        return result;
+    }
+
+
+
+    /**
+     * 根据数据库类型获取查询表的SQL
+     */
+    private String getTablesQuerySql(String catalog, String database) {
+        return "SHOW TABLES FROM " + catalog + "." + database;
+    }
+
+    private String getInternalTablesQuerySql(String catalog, String database) {
+        return String.format("select table_name from %s.information_schema.tables where table_schema='%s' and table_type='BASE TABLE'",catalog, database);
+    }
+
+    /**
+     * 根据数据库类型获取查询视图的SQL
+     */
+    private String getViewsQuerySql(String catalog, String database) {
+        return String.format("select table_name from %s.information_schema.views where table_schema='%s'",catalog,database);
+    }
+
+
+
+    /**
+     * 获取表结构信息
+     *
+     * @param dataSourceId 数据源ID
+     * @param catalog catalog名称（可选）
+     * @param database 数据库名称
+     * @param tableName 表名
+     * @return 表结构信息
+     */
+    @Override
+    public Result<Object> getTableStructure(Long dataSourceId, String catalog, String catalogType, String database, String tableName) throws ExecutionException {
+        try {
+            // 参数校验
+            if (Asserts.isNull(dataSourceId)) {
+                logger.error("数据源ID不能为空");
+                return Result.error(StatusEnum.SELECT_EXCEPTION);
+            }
+            if (StringUtils.isBlank(database) || StringUtils.isBlank(tableName)) {
+                logger.error("database和tableName不能为空");
+                return Result.error(StatusEnum.SELECT_EXCEPTION);
+            }
+
+            // 查询数据源信息
+            DataSource dataSource = dataSourceMapper.selectById(dataSourceId);
+            if (Asserts.isNull(dataSource)) {
+                logger.error("数据源不存在，dataSourceId: {}", dataSourceId);
+                return Result.error(StatusEnum.DATASOURCE_NOT_EXIST);
+            }
+            // 获取表结构信息
+            TableStructureDto tableStructure = queryTableStructure(dataSource, catalog, catalogType, database, tableName);
+            
+            logger.info("成功获取表结构信息: {}.{}", database, tableName);
+            return Result.success(tableStructure);
+
+        } catch (Exception e) {
+            logger.error("获取表结构信息失败，dataSourceId: {}, catalog: {}, database: {}, tableName: {}", 
+                        dataSourceId, catalog, database, tableName, e);
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+    }
+
+    /**
+     * 获取表的建表语句
+     *
+     * @param dataSourceId 数据源ID
+     * @param catalog catalog名称（可选）
+     * @param database 数据库名称
+     * @param tableName 表名
+     * @return 建表语句
+     */
+    @Override
+    public Result<Object> getTableDDL(Long dataSourceId, String catalog, String database, String tableName) {
+        try {
+            // 参数校验
+            if (Asserts.isNull(dataSourceId)) {
+                logger.error("数据源ID不能为空");
+                return Result.error(StatusEnum.SELECT_EXCEPTION);
+            }
+            if (StringUtils.isBlank(database) || StringUtils.isBlank(tableName)) {
+                logger.error("database和tableName不能为空");
+                return Result.error(StatusEnum.SELECT_EXCEPTION);
+            }
+
+            // 查询数据源信息
+            DataSource dataSource = dataSourceMapper.selectById(dataSourceId);
+            if (Asserts.isNull(dataSource)) {
+                logger.error("数据源不存在，dataSourceId: {}", dataSourceId);
+                return Result.error(StatusEnum.DATASOURCE_NOT_EXIST);
+            }
+            // 获取DDL语句
+            String ddl = queryTableDDL(dataSource, catalog, database, tableName);
+            
+            logger.info("成功获取表DDL语句: {}.{}", database, tableName);
+            return Result.success(Collections.singletonMap("ddl", ddl));
+
+        } catch (Exception e) {
+            logger.error("获取表DDL语句失败，dataSourceId: {}, catalog: {}, database: {}, tableName: {}", 
+                        dataSourceId, catalog, database, tableName, e);
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+    }
+
+    @Override
+    public void downloadSqlExecute(SqlExecuteRequest request, HttpServletResponse response) {
+        // 查询数据库，并导出数据
+        try {
+            DataSource dataSource = dataSourceMapper.selectById(request.getDataSourceId());
+            if (Asserts.isNull(dataSource)) {
+                logger.error("数据源不存在，dataSourceId: {}", request.getDataSourceId());
+            }
+            // 然后使用
+            Function<JdbcResult, String> resultHandler = rs -> {
+                StringBuilder stringBuilder = new StringBuilder();
+                OriginResultSet originResultSet = null;
+                try {
+                    originResultSet = rs.getOriginResultSet();
+                    SqlQueryDownloadTool.doDownloadSqlQuery(response, originResultSet, request.getFileName(), FileType.CSV, Long.MAX_VALUE);
+                } catch (Exception e) {
+                    logger.error("获取表DDL语句失败，dataSourceId: {}, catalog: {}",
+                            dataSource.getId(), request.getCatalog(), e);
+                } finally {
+                    try {
+                        originResultSet.close();
+                    } catch (SQLException e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+                return stringBuilder.toString();
+            };
+            new TableQueryProxy<String>().executeDownload(dataSource,
+                    request.getSql(),
+                    0,
+                    resultHandler);
+        } catch (Exception exception){
+            logger.error(ExceptionUtil.stacktraceToString(exception));
+        }
+    }
+
+    /**
+     * 获取表数据预览
+     *
+     * @param dataSourceId 数据源ID
+     * @param catalog catalog名称（可选）
+     * @param database 数据库名称
+     * @param tableName 表名
+     * @param limit 限制条数
+     * @return 表数据预览
+     */
+    @Override
+    public Result<Object> getTablePreview(Long dataSourceId, String catalog, String database, String tableName, Integer limit) {
+        try {
+            if (Asserts.isNull(dataSourceId)) {
+                logger.error("数据源ID不能为空");
+                return Result.error(StatusEnum.SELECT_EXCEPTION);
+            }
+            if (StringUtils.isBlank(database) || StringUtils.isBlank(tableName)) {
+                logger.error("database和tableName不能为空");
+                return Result.error(StatusEnum.SELECT_EXCEPTION);
+            }
+            if (limit == null || limit <= 0) {
+                limit = 50; // 默认50条
+            }
+
+            // 查询数据源信息
+            DataSource dataSource = dataSourceMapper.selectById(dataSourceId);
+            if (Asserts.isNull(dataSource)) {
+                logger.error("数据源不存在，dataSourceId: {}", dataSourceId);
+                return Result.error(StatusEnum.DATASOURCE_NOT_EXIST);
+            }
+            
+            // 获取表数据预览
+            TablePreviewDto tablePreview = queryTablePreview(dataSource, catalog, database, tableName, limit);
+            
+            logger.info("成功获取表数据预览: {}.{}", database, tableName);
+            return Result.success(tablePreview);
+
+        } catch (Exception e) {
+            logger.error("获取表数据预览失败，dataSourceId: {}, catalog: {}, database: {}, tableName: {}, limit: {}", 
+                        dataSourceId, catalog, database, tableName, limit, e);
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+    }
+
+    /**
+     * 查询表结构信息的具体实现
+     */
+    private TableStructureDto queryTableStructure(DataSource dataSource, String catalog, String catalogType, String database, String tableName) throws Exception {
+       //查询具体表结构
+        String viewsSql = getTableSchemaQuerySql(DbType.valueOf(dataSource.getType()), catalog, catalogType, database, tableName);
+        TableQueryProxy<TableStructureDto> tableStructureDtoTableQueryExecutor = new TableQueryProxy<>();
+        Function<ResultSet, TableStructureDto> resultHandler = rs -> {
+            TableStructureDto tableStructureDto = new TableStructureDto();
+            tableStructureDto.setTableName(tableName);
+            tableStructureDto.setCatalog(catalog);
+            tableStructureDto.setDatabase(database);
+            try {
+                while (rs.next()) {
+                    TableColumnDto tableColumnDto = new TableColumnDto();
+                    // 如果 catalogType 是 internal
+                    if (StringUtils.equalsIgnoreCase(catalogType, CatalogType.INTERNAL.getType())) {
+                        tableColumnDto.setComment(rs.getString("column_comment"));
+                        tableColumnDto.setName(rs.getString("column_name"));
+                        tableColumnDto.setType(rs.getString("column_type"));
+                        tableColumnDto.setNullable(rs.getBoolean("is_nullable"));
+                        tableColumnDto.setIsPrimaryKey(
+                                StringUtils.equalsIgnoreCase(rs.getString("column_key"), "PRI")
+                                        || StringUtils.equalsIgnoreCase(rs.getString("column_key"),"DUP"));
+                        tableColumnDto.setDefaultValue(rs.getString("column_default"));
+                    } else {
+                        tableColumnDto.setComment("");
+                        tableColumnDto.setName(rs.getString("Field"));
+                        tableColumnDto.setType(rs.getString("Type"));
+                        tableColumnDto.setNullable(rs.getBoolean("Null"));
+                        tableColumnDto.setIsPrimaryKey(rs.getBoolean("Key"));
+                        tableColumnDto.setDefaultValue(rs.getString("Default"));
+                    }
+
+                    tableStructureDto.addTableColumnList(tableColumnDto);
+                }
+            } catch (Exception e) {
+                logger.error("获取表结构信息失败，dataSourceId: {}, catalog: {}, database: {}, tableName: {}",
+                        dataSource.getId(), catalog, database, tableName, e);
+            }finally {
+                try {
+                    rs.close();
+                } catch (SQLException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+            return tableStructureDto;
+        };
+        return tableStructureDtoTableQueryExecutor.executeQuery(dataSource, viewsSql, resultHandler);
+    }
+
+    /**
+     * 查询表DDL语句的具体实现
+     */
+    private String queryTableDDL(DataSource dataSource, String catalog, String database, String tableName) throws Exception {
+        String tableDDLQuerySql = getTableDDLQuerySql(catalog, database, tableName);
+        // tableDDLQuerySql
+        Function<ResultSet, String> resultHandler = rs -> {
+            StringBuilder stringBuilder = new StringBuilder();
+            try {
+                while (rs.next()) {
+                    stringBuilder.append(rs.getString(2));
+                }
+            } catch (Exception e) {
+                logger.error("获取表DDL语句失败，dataSourceId: {}, catalog: {}, database: {}, tableName: {}",
+                        dataSource.getId(), catalog, database, tableName, e);
+            } finally {
+                try {
+                    rs.close();
+                } catch (SQLException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+            return stringBuilder.toString();
+        };
+        return new TableQueryProxy<String>().executeQuery(dataSource, tableDDLQuerySql,resultHandler);
+    }
+
+    /**
+     * 查询表数据预览的具体实现
+     */
+    private TablePreviewDto queryTablePreview(DataSource dataSource, String catalog, String database, String tableName, Integer limit) throws ExecutionException {
+        try {
+            // 生成查询SQL
+            String previewSql = TableQuerySql.getTablePreviewQuerySql(catalog, database, tableName, limit);
+            logger.info("执行表数据预览SQL: {}", previewSql);
+            
+            // 直接使用DataSourceClientProvider获取连接并执行查询
+            Function<ResultSet, TablePreviewDto> resultHandler = rs -> {
+                TablePreviewDto previewDto = new TablePreviewDto();
+                previewDto.setTableName(tableName);
+                previewDto.setDatabase(database);
+                previewDto.setCatalog(catalog);
+                previewDto.setLimit(limit);
+                List<String> columns = new ArrayList<>();
+                List<List<Object>> rows = new ArrayList<>();
+                try {
+                    long rowCount = 0;
+                    // 获取列信息
+                    ResultSetMetaData metaData = rs.getMetaData();
+                    int columnCount = metaData.getColumnCount();
+
+                    for (int i = 1; i <= columnCount; i++) {
+                        columns.add(metaData.getColumnLabel(i));
+                    }
+                    while(rs.next()){
+                        List<Object> row = new ArrayList<>();
+                        for (int i = 1; i <= columnCount; i++) {
+                            Object value = rs.getObject(i);
+                            // 处理null值和特殊类型
+                            if (value == null) {
+                                row.add(null);
+                            } else if (value instanceof java.sql.Timestamp) {
+                                row.add(value.toString());
+                            } else if (value instanceof java.sql.Date) {
+                                row.add(value.toString());
+                            } else if (value instanceof java.sql.Time) {
+                                row.add(value.toString());
+                            } else {
+                                row.add(value);
+                            }
+                        }
+                        rows.add(row);
+                        rowCount++;
+                    }
+                    previewDto.setTotal(rowCount);
+                } catch (Exception exception) {
+                    logger.error("获取表数据预览失败，dataSourceId: {}, catalog: {}, database: {}, tableName: {}",
+                            dataSource.getId(), catalog, database, tableName, exception);
+                } finally {
+                    try {
+                        rs.close();
+                    } catch (SQLException e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+                previewDto.setColumns(columns);
+                previewDto.setRows(rows);
+                return previewDto;
+            };
+            return new TableQueryProxy<TablePreviewDto>().executeQuery(dataSource, previewSql,resultHandler);
+        } catch (Exception e) {
+            logger.error("查询表数据预览失败，catalog: {}, database: {}, tableName: {}, limit: {}", 
+                        catalog, database, tableName, limit, e);
+            throw new ExecutionException("查询表数据预览失败", e);
+        }
+    }
+
+    /**
+     * 获取到表的字段所有信息
+     * @param dbType
+     * @return
+     */
+    private String getTableSchemaQuerySql(DbType dbType,String catalog, String catalogType,String database,String table) {
+        switch (dbType){
+            case MYSQL:
+                return TableQuerySql.getShowColumnSql(null,database,table);
+            case DORIS:
+            case STARROCKS:
+                if(catalogType.equalsIgnoreCase("Internal")){
+                    return TableQuerySql.getInformationQuerySql(database,table);
+                } else if(catalogType.equalsIgnoreCase("JDBC")){
+                    return TableQuerySql.getShowColumnSql(catalog,database,table);
+                }
+            default:
+                logger.error("不支持的数据库类型: {}", dbType);
+                return "";
+        }
+    }
+
+
 } 

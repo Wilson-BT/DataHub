@@ -1,6 +1,7 @@
 package com.dpline.api.service;
 
 import com.dpline.api.config.Result;
+import com.dpline.dao.Dto.DataSourceAuthDto;
 import com.dpline.datasource.BaseDataSourceParamDTO;
 
 import java.util.Map;
@@ -20,4 +21,13 @@ public interface DataSourceService {
     Result<Object> connectionTest(BaseDataSourceParamDTO dataSourceParam);
 
     Result<Object> delete(String ids);
+
+    Result<Object> getUnAuthedUsers(Long dataSourceId);
+
+    Result<Object> getAuthedUsers(Long dataSourceId);
+
+    Result<Object> authUser(DataSourceAuthDto dataSourceAuthDto);
+
+    Result<Object> queryAuthDataSourceList();
+
 }

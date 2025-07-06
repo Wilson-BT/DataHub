@@ -24,4 +24,10 @@ public interface UserMapper extends GenericMapper<User> {
 
     List<User> selectByUserName(@Param("userCode") String userCode);
 
+    List<User> queryAuthedUserByDataSourceId(@Param("dataSourceId") Long dataSourceId);
+
+    List<User> queryUnAuthedUserByDataSourceId(@Param("dataSourceId") Long dataSourceId);
+
+    List<User> querySuperUsers(@Param("roleId") Long roleId);
+
 }

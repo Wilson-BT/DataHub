@@ -42,5 +42,8 @@ public class ContextUtils {
         user.remove();
     }
 
+    public static Optional<User> getUser() {
+        return Optional.ofNullable(user.get());
+    }
 
 }

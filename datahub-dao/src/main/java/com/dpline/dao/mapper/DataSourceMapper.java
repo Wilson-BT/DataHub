@@ -12,4 +12,7 @@ public interface DataSourceMapper extends GenericMapper<DataSource>{
     List<DataSource> listDataSourceByName(@Param("name") String name);
 
     Integer checkIsExistsSameName(@Param("id") Long id,@Param("name") String name);
+
+    List<DataSource> queryDataSourceByUserId(@Param("userId") Long userId,
+                                             @Param("type") String type);
 }

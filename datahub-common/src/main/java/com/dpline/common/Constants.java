@@ -29,6 +29,8 @@ public class Constants {
 
     public static final String TOKEN_FLAG = "token";
 
+    public static final String BLANK = "";
+
     public static final String DATASOURCE_ENCRYPTION_SALT_DEFAULT = "!@#$%^&*";
 
     public static final String DOUBLE_SLASH = "//";

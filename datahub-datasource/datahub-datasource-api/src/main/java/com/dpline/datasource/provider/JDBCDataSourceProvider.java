@@ -33,7 +33,7 @@ public class JDBCDataSourceProvider {
         dataSource.setPassword(PasswordUtils.decodePassword(properties.getPassword()));
         dataSource.setConnectionTimeout(2000L);
         dataSource.setMinimumIdle(3);
-        dataSource.setMaximumPoolSize(50);
+        dataSource.setMaximumPoolSize(40);
         dataSource.setConnectionTestQuery(properties.getValidationQuery());
 
         if (properties.getProps() != null) {

@@ -2,6 +2,8 @@ package com.dpline.api.controller;
 
 import com.dpline.api.aop.AccessLogAnnotation;
 import com.dpline.api.config.Result;
+import com.dpline.api.enums.StatusEnum;
+import com.dpline.api.request.SqlExecuteRequest;
 import com.dpline.api.service.DataQueryService;
 import com.dpline.common.utils.Asserts;
 import com.dpline.common.utils.StringUtils;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.servlet.http.HttpServletResponse;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 
@@ -32,7 +35,6 @@ public class DataQueryController {
     /**
      * 执行SQL查询
      *
-     * @param queryRequest 查询请求参数
      * @return 查询结果
      */
     @GetMapping("/getDataBaseTree")
@@ -124,18 +126,6 @@ public class DataQueryController {
      * @param validateRequest 验证请求参数
      * @return 验证结果
      */
-    @PostMapping("/validate")
-    @AccessLogAnnotation()
-    public Result<Object> validateSql(@RequestBody Map<String, Object> validateRequest) throws ExecutionException {
-        Long dataSourceId = (Long) validateRequest.get("dataSourceId");
-        String sql = (String) validateRequest.get("sql");
-        
-        if (Asserts.isNull(dataSourceId) || StringUtils.isBlank(sql)) {
-            return Result.error(com.dpline.api.enums.StatusEnum.SELECT_EXCEPTION);
-        }
-        
-        return dataQueryService.validateSql(dataSourceId, sql);
-    }
 
     /**
      * 获取查询历史
@@ -156,21 +146,22 @@ public class DataQueryController {
     /**
      * 导出查询结果
      *
-     * @param exportRequest 导出请求参数
      * @return 导出结果
      */
     @PostMapping("/export")
     @AccessLogAnnotation()
-    public Result<Object> exportQueryResult(@RequestBody Map<String, Object> exportRequest) throws ExecutionException {
-        Long dataSourceId = (Long) exportRequest.get("dataSourceId");
-        String sql = (String) exportRequest.get("sql");
-        String format = (String) exportRequest.getOrDefault("format", "csv");
-        
-        if (Asserts.isNull(dataSourceId) || StringUtils.isBlank(sql)) {
-            return Result.error(com.dpline.api.enums.StatusEnum.SELECT_EXCEPTION);
+    public void exportQueryResult(@RequestBody SqlExecuteRequest request,HttpServletResponse response) throws ExecutionException {
+        this.dataQueryService.downloadSqlExecute(request, response);
+    }
+
+
+    @GetMapping("/getCatalogList")
+    @AccessLogAnnotation()
+    public Result<Object> getCatalogList(@RequestParam("dataSourceId") Long dataSourceId) throws ExecutionException {
+        if (Asserts.isNull(dataSourceId)) {
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
         }
-        
-        return dataQueryService.exportQueryResult(dataSourceId, sql, format);
+        return dataQueryService.getCatalogList(dataSourceId);
     }
 
     /**
@@ -185,7 +176,136 @@ public class DataQueryController {
         if (Asserts.isNull(dataSourceId)) {
             return Result.error(com.dpline.api.enums.StatusEnum.SELECT_EXCEPTION);
         }
-        
         return dataQueryService.getConnectionStatus(dataSourceId);
     }
+
+    @GetMapping("/getDatabaseList")
+    @AccessLogAnnotation()
+    public Result<Object> getDatabaseList(@RequestParam("dataSourceId") Long dataSourceId,
+                                         @RequestParam("catalog") String catalog) throws ExecutionException {
+        if (Asserts.isNull(dataSourceId) || StringUtils.isBlank(catalog)) {
+            return Result.error(com.dpline.api.enums.StatusEnum.SELECT_EXCEPTION);
+        }
+        return dataQueryService.getDatabaseList(dataSourceId, catalog);
+    }
+
+    @GetMapping("/getTablesAndViews")
+    @AccessLogAnnotation()
+    public Result<Object> getTablesAndViews(@RequestParam("dataSourceId") Long dataSourceId,
+                                          @RequestParam("catalog") String catalog,
+                                          @RequestParam("catalogType") String catalogType,
+                                          @RequestParam("database") String database) throws ExecutionException {
+        if (Asserts.isNull(dataSourceId) || StringUtils.isBlank(catalog) || StringUtils.isBlank(database)) {
+            return Result.error(com.dpline.api.enums.StatusEnum.SELECT_EXCEPTION);
+        }
+        return dataQueryService.getTablesAndViews(dataSourceId, catalog, database,catalogType);
+    }
+
+    /**
+     * 获取表结构信息
+     *
+     * @param dataSourceId 数据源ID
+     * @param catalog catalog名称（可选）
+     * @param database 数据库名称
+     * @param tableName 表名
+     * @return 表结构信息
+     */
+    @GetMapping("/getTableStructure")
+    @AccessLogAnnotation()
+    public Result<Object> getTableStructure(@RequestParam("dataSourceId") Long dataSourceId,
+                                           @RequestParam(value = "catalog") String catalog,
+                                           @RequestParam(value = "catalogType") String catalogType,
+                                           @RequestParam("database") String database,
+                                           @RequestParam("tableName") String tableName) throws ExecutionException {
+        if (Asserts.isNull(dataSourceId) || StringUtils.isBlank(database) || StringUtils.isBlank(tableName)) {
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+        return dataQueryService.getTableStructure(dataSourceId, catalog, catalogType, database, tableName);
+    }
+
+    /**
+     * 获取表的建表语句
+     *
+     * @param dataSourceId 数据源ID
+     * @param catalog catalog名称（可选）
+     * @param database 数据库名称
+     * @param tableName 表名
+     * @return 建表语句
+     */
+    @GetMapping("/getTableDDL")
+    @AccessLogAnnotation()
+    public Result<Object> getTableDDL(@RequestParam("dataSourceId") Long dataSourceId,
+                                     @RequestParam(value = "catalog", required = false) String catalog,
+                                     @RequestParam("database") String database,
+                                     @RequestParam("tableName") String tableName) throws ExecutionException {
+        if (Asserts.isNull(dataSourceId) || StringUtils.isBlank(database) || StringUtils.isBlank(tableName)) {
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+        return dataQueryService.getTableDDL(dataSourceId, catalog, database, tableName);
+    }
+
+    /**
+     * 获取表数据预览
+     *
+     * @param dataSourceId 数据源ID
+     * @param catalog catalog名称（可选）
+     * @param database 数据库名称
+     * @param tableName 表名
+     * @param limit 限制条数，默认50
+     * @return 表数据预览
+     */
+    @GetMapping("/getTablePreview")
+    @AccessLogAnnotation()
+    public Result<Object> getTablePreview(@RequestParam("dataSourceId") Long dataSourceId,
+                                         @RequestParam(value = "catalog", required = false) String catalog,
+                                         @RequestParam("database") String database,
+                                         @RequestParam("tableName") String tableName,
+                                         @RequestParam(value = "limit", defaultValue = "50") Integer limit) throws ExecutionException {
+        if (Asserts.isNull(dataSourceId) || StringUtils.isBlank(database) || StringUtils.isBlank(tableName)) {
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+        return dataQueryService.getTablePreview(dataSourceId, catalog, database, tableName, limit);
+    }
+
+    /**
+     * 执行SQL查询（支持catalog）
+     *
+     * @param sqlRequest SQL查询请求参数
+     * @return 查询结果
+     */
+    @PostMapping("/executeSql")
+    @AccessLogAnnotation(ignoreResponse = true)
+    public Result<Object> executeSql(@RequestBody SqlExecuteRequest sqlRequest) throws ExecutionException {
+//        int limit = sqlRequest.getLimit() > 0 ? sqlRequest.getLimit() : 100;
+        // 参数校验
+        return dataQueryService.executeSql(sqlRequest);
+    }
+
+//    @PostMapping({"downloadSqlExecute"})
+//    public void downloadSqlExecute(@RequestBody SqlExecuteRequest request, HttpServletResponse response) throws Exception {
+//        this.dataQueryService.downloadSqlExecute(request, response);
+//    }
+
+//    /**
+//     * 验证SQL语法（支持catalog）
+//     *
+//     * @param validateRequest 验证请求参数
+//     * @return 验证结果
+//     */
+//    @PostMapping("/validateSql")
+//    @AccessLogAnnotation()
+//    public Result<Object> validateSqlWithCatalog(@RequestBody Map<String, Object> validateRequest) throws ExecutionException {
+//        // 获取参数
+//        Long dataSourceId = Long.valueOf(validateRequest.get("dataSourceId").toString());
+//        String catalog = (String) validateRequest.get("catalog");
+//        String sql = (String) validateRequest.get("sql");
+//
+//        // 参数校验
+//        if (Asserts.isNull(dataSourceId) || StringUtils.isBlank(catalog) || StringUtils.isBlank(sql)) {
+//            return Result.error(StatusEnum.SELECT_EXCEPTION);
+//        }
+//
+//        return dataQueryService.validateSqlWithCatalog(dataSourceId, catalog, sql);
+//    }
+
 }
