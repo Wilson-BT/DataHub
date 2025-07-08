@@ -41,7 +41,12 @@ public enum StatusEnum {
 
     PROJECT_NAME_EXIST(10301,"项目名称已经存在", "project name is exists."),
 
-    USER_PROJECT_NOT_AUTHED(10302,"用户无项目操作权限", "user is not authed for project to delete.");
+    USER_PROJECT_NOT_AUTHED(10302,"用户无项目操作权限", "user is not authed for project to delete."),
+
+    SQL_NOTE_NOT_EXIST(10401,"SQL笔记不存在", "sql note not exists."),
+
+    // 参数错误
+    PARAM_ERROR(10501,"参数错误", "parameter error.");
 
     public static final int CODE_FAIL = 400;
     public static final int CODE_SUCCESS = 200;
