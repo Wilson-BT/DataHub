@@ -13,6 +13,8 @@
         <module>datahub-api</module>
         <module>datahub-dao</module>
         <module>datahub-datasource</module>
+        <module>datahub-web</module>
+        <module>datahub-dist</module>
     </modules>
 
     <properties>
@@ -34,8 +36,15 @@
         <guava.version>24.1-jre</guava.version>
         <hikari.version>4.0.3</hikari.version>
         <auto-service.version>1.0.1</auto-service.version>
+        <!-- Java版本配置 -->
+        <java.version>1.8</java.version>
         <maven.compiler.source>8</maven.compiler.source>
         <maven.compiler.target>8</maven.compiler.target>
+        <maven.shade.version>3.1.1</maven.shade.version>
+        <maven-jar-plugin.version>3.2.0</maven-jar-plugin.version>
+        <maven-dependency-plugin.version>3.1.1</maven-dependency-plugin.version>
+        <maven-assembly-plugin.version>3.1.0</maven-assembly-plugin.version>
+        <maven-compiler-plugin.version>3.8.1</maven-compiler-plugin.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
     <dependencyManagement>
@@ -69,6 +78,11 @@
             </dependency>
             <dependency>
                 <groupId>com.dpline</groupId>
+                <artifactId>datahub-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.dpline</groupId>
                 <artifactId>datahub-dao</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -77,9 +91,10 @@
                 <artifactId>datahub-datasource-all</artifactId>
                 <version>${project.version}</version>
             </dependency>
+            <!-- datahub-datasource是pom类型的父模块，不应该作为jar依赖引入 -->
             <dependency>
                 <groupId>com.dpline</groupId>
-                <artifactId>datahub-datasource</artifactId>
+                <artifactId>datahub-web</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <!-- swagger2 -->
@@ -194,6 +209,53 @@
                 <scope>provided</scope>
             </dependency>
         </dependencies>
-
     </dependencyManagement>
+    <build>
+        <pluginManagement>
+            <plugins>
+    <!--            Maven编译插件：控制Java源码编译配置，设置JDK版本等-->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <configuration>
+                        <source>${java.version}</source>  <!-- 源码Java版本 -->
+                        <target>${java.version}</target>  <!-- 编译目标Java版本 -->
+    <!--                        <testSource>${java.version}</testSource>-->
+    <!--                        <testTarget>${java.version}</testTarget>-->
+                    </configuration>
+                    <version>${maven-compiler-plugin.version}</version>
+                </plugin>
+
+                <!-- Maven Assembly插件：用于创建自定义格式的分发包（如tar.gz、zip等）-->
+                <!-- datahub-dist模块使用此插件创建项目分发包 -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-assembly-plugin</artifactId>
+                    <version>${maven-assembly-plugin.version}</version>
+                </plugin>
+
+                <!-- Maven Jar插件：用于创建项目的jar包，可配置manifest文件等 -->
+                <!-- datahub-api模块使用此插件创建可执行jar包 -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>${maven-jar-plugin.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+        <plugins>
+            <!-- Maven编译插件实际配置：设置编译参数和编码 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>${maven-compiler-plugin.version}</version>
+                <configuration>
+                    <source>${java.version}</source>                              <!-- 源码Java版本 -->
+                    <target>${java.version}</target>                              <!-- 编译目标Java版本 -->
+                    <encoding>${project.build.sourceEncoding}</encoding>         <!-- 字符集编码，防止中文乱码 -->
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
 </project>

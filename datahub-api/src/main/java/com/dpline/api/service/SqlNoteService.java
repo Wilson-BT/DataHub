@@ -39,7 +39,7 @@ public interface SqlNoteService {
     /**
      * 删除SQL笔记
      *
-     * @param noteId 笔记ID
+     * @param tabId 笔记ID
      * @return 删除结果
      */
     Result<Boolean> deleteSqlNote(String tabId);

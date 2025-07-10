@@ -8,7 +8,7 @@
         <artifactId>datahub-datasource</artifactId>
         <version>1.0-SNAPSHOT</version>
     </parent>
-
+    <packaging>jar</packaging>
     <artifactId>datahub-datasource-mysql</artifactId>
 
     <properties>

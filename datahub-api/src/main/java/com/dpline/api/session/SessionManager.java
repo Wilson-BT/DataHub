@@ -17,6 +17,7 @@ import java.sql.Statement;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 
 /**
  * 会话管理器
@@ -158,32 +159,36 @@ public class SessionManager {
                 // 连接无效，重新获取连接
                 DbType dbType = DbType.valueOf(sessionInfo.dataSource.getType());
                 ConnectionParam connectionParam = DataSourceUtils.buildConnectionParams(dbType, sessionInfo.dataSource.getConnectionParams());
-                Connection newConnection = DataSourceClientProvider.getInstance().getConnection(dbType, connectionParam);
-                
-                // 如果catalog不为空，设置当前catalog
-                if (StringUtils.isNotBlank(sessionInfo.catalog)) {
-                    try (Statement stmt = newConnection.createStatement()) {
-                        stmt.execute("USE " + sessionInfo.catalog);
+                Connection newConnection = null;
+                try {
+                    newConnection = DataSourceClientProvider.getInstance().getConnection(dbType, connectionParam);
+                    // 如果catalog不为空，设置当前catalog
+                    if (StringUtils.isNotBlank(sessionInfo.catalog)) {
+                        try (Statement stmt = newConnection.createStatement()) {
+                            stmt.execute("set catalog " + sessionInfo.catalog);
+                        }
                     }
+                    sessionInfo.returnToPool();
+                    // 创建新的会话信息
+                    SessionInfo newSessionInfo = new SessionInfo(
+                            sessionInfo.sessionId,
+                            newConnection,
+                            sessionInfo.dataSource,
+                            sessionInfo.catalog
+                    );
+
+                    // 更新会话映射
+                    sessionMap.put(sessionId, newSessionInfo);
+                } catch (ExecutionException e) {
+                    throw new RuntimeException(e);
                 }
-                
+
                 // 关闭旧连接
                 try {
-                    sessionInfo.returnToPool();
+
                 } catch (Exception e) {
                     logger.warn("Error closing invalid connection: {}", e.getMessage());
                 }
-                
-                // 创建新的会话信息
-                SessionInfo newSessionInfo = new SessionInfo(
-                        sessionInfo.sessionId,
-                        newConnection,
-                        sessionInfo.dataSource,
-                        sessionInfo.catalog
-                );
-                
-                // 更新会话映射
-                sessionMap.put(sessionId, newSessionInfo);
                 
                 return newConnection;
             }

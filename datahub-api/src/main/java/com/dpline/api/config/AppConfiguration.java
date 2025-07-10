@@ -3,6 +3,8 @@ package com.dpline.api.config;
 
 import com.dpline.api.interceptor.LocaleChangeInterceptor;
 import com.dpline.api.interceptor.LoginHandlerInterceptor;
+import com.dpline.common.Constants;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
@@ -76,7 +78,7 @@ public class AppConfiguration implements WebMvcConfigurer {
                 .addPathPatterns(LOGIN_INTERCEPTOR_PATH_PATTERN)
                 .excludePathPatterns(LOGIN_PATH_PATTERN, REGISTER_PATH_PATTERN,
                         "/swagger-resources/**", "/webjars/**", "/v2/**",
-                        "/doc.html", "/swagger-ui.html", "*.html", "/ui/**", "/error");
+                        "/doc.html", "/swagger-ui.html", "*.html", "/web/**", "/error");
     }
 
     @Override
@@ -85,13 +87,18 @@ public class AppConfiguration implements WebMvcConfigurer {
         registry.addResourceHandler("doc.html").addResourceLocations("classpath:/META-INF/resources/");
         registry.addResourceHandler("swagger-ui.html").addResourceLocations("classpath:/META-INF/resources/");
         registry.addResourceHandler("/webjars/**").addResourceLocations("classpath:/META-INF/resources/webjars/");
-        registry.addResourceHandler("/ui/**").addResourceLocations("file:ui/");
+        
+        // 前端静态资源配置 - 使用绝对路径避免路径问题
+        String webPath = System.getProperty(Constants.APP_HOME);
+        registry.addResourceHandler("/web/**")
+                .addResourceLocations("file:" + webPath)
+                .setCachePeriod(3600); // 设置缓存1小时
     }
 
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
-        registry.addViewController("/").setViewName("redirect:/ui/");
-        registry.addViewController("/ui/").setViewName("forward:/ui/index.html");
+        registry.addViewController("/").setViewName("redirect:/web/");
+        registry.addViewController("/web/").setViewName("forward:/web/index.html");
     }
 
     /**

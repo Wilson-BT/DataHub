@@ -56,7 +56,6 @@ public class SqlNoteController {
     /**
      * 获取SQL笔记详情
      *
-     * @param id 笔记ID
      * @return 笔记详情
      */
     @GetMapping("/getNote")
@@ -101,13 +100,13 @@ public class SqlNoteController {
      * @return 删除结果
      */
     @DeleteMapping("/{id}")
-    public Result<Boolean> deleteSqlNote(@PathVariable("id") Long id) {
+    public Result<Boolean> deleteSqlNote(@PathVariable("id") String tabId) {
         try {
-            if (Asserts.isNull(id)) {
+            if (Asserts.isNull(tabId)) {
                 return Result.error(StatusEnum.PARAM_ERROR);
             }
             
-            return sqlNoteService.deleteSqlNote(id);
+            return sqlNoteService.deleteSqlNote(tabId);
         } catch (Exception e) {
             logger.error("删除SQL笔记失败", e);
             return Result.error(StatusEnum.DELETE_EXCEPTION);
