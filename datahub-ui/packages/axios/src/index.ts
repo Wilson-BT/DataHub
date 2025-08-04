@@ -51,16 +51,16 @@ function createCommonRequest<ResponseData = any>(
   instance.interceptors.response.use(
     async response => {
       const responseType: ResponseType = (response.config?.responseType as ResponseType) || 'json';
-
+      // 后端接口成功
       if (responseType !== 'json' || opts.isBackendSuccess(response)) {
         return Promise.resolve(response);
       }
-
+      // 后端接口没有成功
       const fail = await opts.onBackendFail(response, instance);
       if (fail) {
         return fail;
       }
-
+      //
       const backendError = new AxiosError<ResponseData>(
         'the backend request error',
         BACKEND_ERROR_CODE,

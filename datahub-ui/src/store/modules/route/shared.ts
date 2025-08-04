@@ -43,6 +43,107 @@ function filterAuthRouteByRoles(route: ElegantConstRoute, roles: string[]): Eleg
 }
 
 /**
+ * 根据权限过滤路由
+ * 
+ * @param routes 路由配置 (GeneratedRoute[] 类型，包含层级结构)
+ * @param permissions 用户权限列表 (RoutePermission[] 类型，包含层级结构)
+ */
+export function filterAuthRoutesByPermissions(routes: ElegantConstRoute[], permissions: Api.Route.RoutePermission[]) {
+  console.log('filterAuthRoutesByPermissions', routes, permissions);
+  
+  // 构建权限映射表，用于快速查找
+  const permissionMap = buildPermissionMap(permissions);
+  
+  // 过滤并返回有权限的路由 这是第一层路由的遍历
+  return routes.flatMap(route => filterAuthRouteByPermissions(route, permissionMap));
+}
+
+/**
+ * 构建权限映射表
+ * 
+ * 将树形权限结构转换为扁平的映射表，便于快速查找
+ * key: 路由名称，value: 权限对象及其子权限
+ * 
+ * @param permissions 权限树
+ * @returns 权限映射表
+ */
+function buildPermissionMap(permissions: Api.Route.RoutePermission[]): Map<string, Api.Route.RoutePermission> {
+  const permissionMap = new Map<string, Api.Route.RoutePermission>();
+  
+  function traverse(items: Api.Route.RoutePermission[]) {
+    for (const item of items) {
+      // 将当前权限项添加到映射表
+      permissionMap.set(item.elementEnName, item);
+      
+      // 递归处理子权限
+      if (item.childElements && item.childElements.length > 0) {
+        traverse(item.childElements);
+      }
+    }
+  }
+  
+  traverse(permissions);
+  return permissionMap;
+}
+
+/**
+ * 检查路由是否有权限
+ * 
+ * 通过检查路由名称是否在权限映射表中，判断用户是否有访问权限
+ * 
+ * @param routeName 路由名称
+ * @param permissionMap 权限映射表
+ * @returns 是否有权限
+ */
+function hasRoutePermission(routeName: string, permissionMap: Map<string, Api.Route.RoutePermission>): boolean {
+  return permissionMap.has(routeName);
+}
+
+/**
+ * 根据权限过滤单个路由
+ * 
+ * 递归处理路由层级，确保父子路由权限一致
+ * 
+ * @param route 路由配置
+ * @param permissionMap 权限映射表
+ */
+function filterAuthRouteByPermissions(
+  route: ElegantConstRoute, 
+  permissionMap: Map<string, Api.Route.RoutePermission>
+): ElegantConstRoute[] {
+  // 如果权限映射表为空，默认允许访问所有路由
+  const isEmptyPermissions = permissionMap.size === 0;
+  
+  // 检查当前路由是否有权限
+  const hasPermission = isEmptyPermissions || hasRoutePermission(route.name as string, permissionMap);
+  
+  // 创建路由副本，避免修改原始对象
+  const filterRoute = { ...route };
+  
+  // 递归处理子路由
+  if (filterRoute.children?.length) {
+    // 过滤子路由
+    filterRoute.children = filterRoute.children.flatMap(item => 
+      filterAuthRouteByPermissions(item, permissionMap)
+    );
+  }
+  
+  // 处理特殊情况：
+  // 1. 如果当前路由有权限，但没有子路由，则保留当前路由
+  // 2. 如果当前路由没有权限，但有子路由，则保留当前路由作为容器
+  // 3. 如果当前路由没有权限，且没有子路由，则排除当前路由
+  // 4. 如果当前路由有权限，且有子路由，则保留当前路由及其子路由
+  
+  // 如果路由没有权限且没有子路由，则排除该路由
+  if (!hasPermission && (!filterRoute.children || filterRoute.children.length === 0)) {
+    return [];
+  }
+  
+  // 如果路由有权限或者有子路由，则保留该路由
+  return [filterRoute];
+}
+
+/**
  * sort route by order
  *
  * @param route route

@@ -1,8 +1,10 @@
 package com.dpline.api.service.impl;
 
+import cn.hutool.core.collection.CollectionUtil;
 import com.dpline.api.config.Result;
 import com.dpline.api.enums.StatusEnum;
 import com.dpline.api.interceptor.ContextUtils;
+import com.dpline.api.service.GeneralService;
 import com.dpline.api.service.RoleService;
 import com.dpline.api.utils.PageRows;
 import com.dpline.api.utils.ServiceUtil;
@@ -27,7 +29,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
 
 @Service
-public class RoleServiceImpl implements RoleService {
+public class RoleServiceImpl extends GeneralService implements RoleService {
 
     @Autowired
     RoleMapper roleMapper;
@@ -40,6 +42,9 @@ public class RoleServiceImpl implements RoleService {
     @Override
     public Result<Object> createRole(RoleAccess roleAccess) throws ExecutionException {
         // role name can`t be empty
+        if(!isAdmin()){
+            return Result.error(StatusEnum.USER_NOT_AUTHORIZED);
+        }
         if(StringUtils.isBlank(roleAccess.getRoleName())){
             return Result.error(StatusEnum.ROLE_NOT_EXIST);
         }
@@ -50,12 +55,15 @@ public class RoleServiceImpl implements RoleService {
         GenericService<GenericModel> relationGenericService = new GenericService<>();
         Role role = new Role();
         role.setRoleName(roleAccess.getRoleName());
-        role.setRoleType(RoleType.GENERAL);
+        role.setRoleType(RoleType.getRoleType(roleAccess.getRoleType()));
         role.setRemark(roleAccess.getRemark());
         // 先插入角色
         List<GenericModel> roleModuleRelations = new ArrayList<>();
         relationGenericService.insert(roleMapper, role);
-        for(Long moduleId : roleAccess.getModuleIdArray()){
+        // TODO 根据roleAccess.getModuleIdArray() 获取 ModuleId
+        // roleAccess.getModuleNameArray()数组转list
+        List<Long> moduleIdsByNameList = roleMapper.getModuleIdsByNameList(Arrays.stream(roleAccess.getModuleNameArray()).collect(Collectors.toList()));
+        for(Long moduleId : moduleIdsByNameList){
             roleModuleRelations.add(RoleModuleRelation.builder()
                     .moduleId(moduleId)
                     .roleId(role.getId())
@@ -87,6 +95,10 @@ public class RoleServiceImpl implements RoleService {
 
     @Override
     public Result<Object> updateRole(RoleAccess roleAccess) throws ExecutionException {
+        // 如果当前角色不是管理员
+//        if (isAdmin()){
+//            return Result.error(StatusEnum.USER_NOT_AUTHORIZED);
+//        }
         // 首先将角色的信息更新
         // 根据ID 查询所有的权限以及角色信息
         // 用户已经存在
@@ -103,9 +115,16 @@ public class RoleServiceImpl implements RoleService {
         }
         // 先删除原来的关系
         roleModuleRelationsMapper.deleteByBatchRoleIds(Collections.singletonList(role.getId()));
-        // 然后插入新的关系
+        if (Asserts.isNull(roleAccess.getModuleNameArray()) || roleAccess.getModuleNameArray().length == 0){
+            return Result.success(StatusEnum.SUCCESS);
+        }
+        // 开始处理模块关系，插入新的关系
         GenericService<RoleModuleRelation> genericModelGenericService = new GenericService<>();
-        genericModelGenericService.insertBatch(roleModuleRelationsMapper, Arrays.stream(roleAccess.getModuleIdArray()).map(aLong -> {
+        List<Long> moduleIdsByNameList = roleMapper.getModuleIdsByNameList(Arrays.stream(roleAccess.getModuleNameArray()).collect(Collectors.toList()));
+        if (Asserts.isNull(roleAccess.getModuleNameArray()) || roleAccess.getModuleNameArray().length == 0){
+            return Result.error(StatusEnum.MODULE_NOT_EXIST);
+        }
+        genericModelGenericService.insertBatch(roleModuleRelationsMapper, moduleIdsByNameList.stream().map(aLong -> {
             return RoleModuleRelation.builder()
                     .roleId(role.getId())
                     .moduleId(aLong)

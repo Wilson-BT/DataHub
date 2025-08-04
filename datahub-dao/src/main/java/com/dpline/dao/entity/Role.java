@@ -1,5 +1,6 @@
 package com.dpline.dao.entity;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
@@ -26,6 +27,7 @@ public class Role extends GenericModel {
      * role type
      */
     @TableField("role_type")
+    @EnumValue
     private RoleType roleType;
 
     /**

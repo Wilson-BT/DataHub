@@ -46,7 +46,11 @@ public enum StatusEnum {
     SQL_NOTE_NOT_EXIST(10401,"SQL笔记不存在", "sql note not exists."),
 
     // 参数错误
-    PARAM_ERROR(10501,"参数错误", "parameter error.");
+    PARAM_ERROR(10501,"参数错误", "parameter error."),
+
+    MODULE_NOT_EXIST(10601,"模块不存在", "module not exists.");
+
+
 
     public static final int CODE_FAIL = 400;
     public static final int CODE_SUCCESS = 200;

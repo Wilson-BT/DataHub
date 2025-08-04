@@ -63,4 +63,5 @@ public interface DataSourceUserRelationMapper extends GenericMapper<DataSourceUs
      */
     Integer checkExists(@Param("dataSourceId") Long dataSourceId, @Param("userId") Long userId);
 
-} 
+    Integer deleteByBatchDataSourceIds(@Param("dataSourceIds") List<Long> idList);
+}

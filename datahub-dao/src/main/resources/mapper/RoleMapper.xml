@@ -36,6 +36,16 @@
             <include refid="baseSql"><property name="alias" value="r"/></include>
             from dt_role r
     </select>
+    <select id="getModuleIdsByNameList" resultType="java.lang.Long">
+        select
+            dm.id
+        from dt_module dm
+        where dm.english_name in
+        <foreach item="item" collection="moduleNameArray" index="index" open="(" close=")" separator=",">
+            #{item}
+        </foreach>
+        and status = 0
+    </select>
 </mapper>
 
 

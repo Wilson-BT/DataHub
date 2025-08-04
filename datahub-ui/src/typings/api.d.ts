@@ -56,14 +56,27 @@ declare namespace Api {
   namespace Auth {
     interface LoginToken {
       token: string;
-      refreshToken: string;
     }
 
     interface UserInfo {
+      id: number;
       userId: string;
       userName: string;
+      nickname?: string;
+      email?: string;
+      phone?: string;
+      avatar?: string;
       roles: string[];
+      roleId: number;
+      roleName: string;
       buttons: string[];
+      permissions?: string[];
+      createTime?: string;
+      updateTime?: string;
+    }
+
+    interface PublicKeyResponse {
+      publicKey: string;
     }
   }
 
@@ -83,6 +96,26 @@ declare namespace Api {
       routes: MenuRoute[];
       home: import('@elegant-router/types').LastLevelRouteKey;
     }
+
+    /** 路由权限信息 */
+    interface RoutePermission {
+      /** 元素ID */
+      elementId: number;
+      /** 元素英文名称（对应路由名称） */
+      elementEnName: string;
+      /** 元素中文路径 */
+      elementCnPath: string;
+      /** 叶子类型：0-叶子节点，1-非叶子节点 */
+      leafType: number;
+      /** 子元素 */
+      childElements: RoutePermission[];
+    }
+
+    /** 用户路由权限响应 - 直接返回权限数组 */
+    type UserRoutePermissionResponse = RoutePermission[];
+
+    /** 角色路由权限响应 - 直接返回权限数组 */
+    type RoleRoutePermissionResponse = RoutePermission[];
   }
 
   /**

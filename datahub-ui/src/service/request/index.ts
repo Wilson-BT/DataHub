@@ -4,23 +4,24 @@ import { useAuthStore } from '@/store/modules/auth';
 import { $t } from '@/locales';
 import { localStg } from '@/utils/storage';
 import { getServiceBaseURL } from '@/utils/service';
-import { getAuthorization, handleExpiredRequest, showErrorMsg } from './shared';
+import { CONTENT_TYPE } from '@/constants/http';
+import { getAuthorization, showErrorMsg } from './shared';
 import type { RequestInstanceState } from './type';
 
 const isHttpProxy = import.meta.env.DEV && import.meta.env.VITE_HTTP_PROXY === 'Y';
 const { baseURL, otherBaseURL } = getServiceBaseURL(import.meta.env, isHttpProxy);
-
+console.log('baseURL', baseURL); //datahub
 export const request = createFlatRequest<App.Service.Response, RequestInstanceState>(
   {
-    baseURL,
+    baseURL, // 基础路径，后面会被拼接具体接口的 url 比如login等，如果开启了代理，那么后续会被代理到其他地址
     headers: {
-      apifoxToken: 'XL299LiMEDZ0H5h3A29PxwQXdMJqWyY2'
+      'Content-Type': CONTENT_TYPE.FORM_URLENCODED
     }
   },
   {
     async onRequest(config) {
-      const Authorization = getAuthorization();
-      Object.assign(config.headers, { Authorization });
+      const tokenStr = getAuthorization();
+      Object.assign(config.headers, { token: tokenStr });
 
       return config;
     },
@@ -87,22 +88,19 @@ export const request = createFlatRequest<App.Service.Response, RequestInstanceSt
         return null;
       }
 
-      // when the backend response code is in `expiredTokenCodes`, it means the token is expired, and refresh token
-      // the api `refreshToken` can not return error code in `expiredTokenCodes`, otherwise it will be a dead loop, should return `logoutCodes` or `modalLogoutCodes`
+      // when the backend response code is in `expiredTokenCodes`, it means the token is expired, logout user
       const expiredTokenCodes = import.meta.env.VITE_SERVICE_EXPIRED_TOKEN_CODES?.split(',') || [];
       if (expiredTokenCodes.includes(responseCode)) {
-        const success = await handleExpiredRequest(request.state);
-        if (success) {
-          const Authorization = getAuthorization();
-          Object.assign(response.config.headers, { Authorization });
-
-          return instance.request(response.config) as Promise<AxiosResponse>;
-        }
+        handleLogout();
       }
 
       return null;
     },
     transformBackendResponse(response) {
+      // 导出接口直接返回完整响应
+      if (response.config?.url?.includes('/export')) {
+        return response
+      }
       return response.data.data;
     },
     onError(error) {

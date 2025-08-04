@@ -2,17 +2,16 @@ import { computed, nextTick, ref, shallowRef } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
 import { defineStore } from 'pinia';
 import { useBoolean } from '@sa/hooks';
-import type { CustomRoute, ElegantConstRoute, LastLevelRouteKey, RouteKey, RouteMap } from '@elegant-router/types';
+import type { ElegantConstRoute, LastLevelRouteKey, RouteKey, RouteMap } from '@elegant-router/types';
 import { SetupStoreId } from '@/enum';
 import { router } from '@/router';
 import { createStaticRoutes, getAuthVueRoutes } from '@/router/routes';
-import { ROOT_ROUTE } from '@/router/routes/builtin';
-import { getRouteName, getRoutePath } from '@/router/elegant/transform';
-import { fetchGetConstantRoutes, fetchGetUserRoutes, fetchIsRouteExist } from '@/service/api';
+import { getRouteName } from '@/router/elegant/transform';
+import { fetchUserRoutePermissions } from '@/service/api';
 import { useAuthStore } from '../auth';
 import { useTabStore } from '../tab';
 import {
-  filterAuthRoutesByRoles,
+  filterAuthRoutesByPermissions,
   getBreadcrumbsByRoute,
   getCacheRouteNames,
   getGlobalMenusByAuthRoutes,
@@ -41,6 +40,47 @@ export const useRouteStore = defineStore(SetupStoreId.Route, () => {
   /** Home route key */
   const routeHome = ref(import.meta.env.VITE_ROUTE_HOME);
 
+  /** 用户路由权限列表 */
+  const userRoutePermissions = ref<Api.Route.RoutePermission[]>([]);
+
+  /** 设置用户路由权限列表 */
+  function setUserRoutePermissions(permissions: Api.Route.RoutePermission[]) {
+    userRoutePermissions.value = permissions;
+    // 同时缓存到本地存储（使用 localStorage 直接存储）
+    try {
+      localStorage.setItem('route-permissions', JSON.stringify(permissions));
+    } catch (error) {
+      console.error('缓存路由权限失败:', error);
+    }
+  }
+
+  /** 从缓存加载用户路由权限列表 */
+  function loadUserRoutePermissionsFromCache(): boolean {
+    try {
+      const permissionsStr = localStorage.getItem('route-permissions');
+      if (permissionsStr) {
+        const permissions = JSON.parse(permissionsStr) as Api.Route.RoutePermission[];
+        if (permissions && permissions.length > 0) {
+          userRoutePermissions.value = permissions;
+          return true;
+        }
+      }
+    } catch (error) {
+      console.error('加载路由权限缓存失败:', error);
+    }
+    return false;
+  }
+
+  /** 清除用户路由权限缓存 */
+  function clearUserRoutePermissionsCache() {
+    try {
+      localStorage.removeItem('route-permissions');
+    } catch (error) {
+      console.error('清除路由权限缓存失败:', error);
+    }
+    userRoutePermissions.value = [];
+  }
+
   /**
    * Set route home
    *
@@ -53,6 +93,20 @@ export const useRouteStore = defineStore(SetupStoreId.Route, () => {
   /** constant routes */
   const constantRoutes = shallowRef<ElegantConstRoute[]>([]);
 
+  /**
+   * 添加常量路由
+   *
+   * 这个函数用于添加常量路由到应用中。它接收一个ElegantConstRoute类型的路由数组作为参数。
+   *
+   * 函数的工作流程：
+   * 1. 创建一个空的Map对象(constantRoutesMap)，用于存储路由，以路由名称为键
+   * 2. 遍历传入的routes数组，将每个路由添加到Map中，使用route.name作为键
+   * 3. 最后将Map中的所有值转换回数组，并赋值给constantRoutes.value
+   *
+   * 使用Map的好处是可以确保路由名称的唯一性，如果有重复的路由名称，后面的会覆盖前面的
+   *
+   * @param routes 要添加的常量路由数组
+   */
   function addConstantRoutes(routes: ElegantConstRoute[]) {
     const constantRoutesMap = new Map<string, ElegantConstRoute>([]);
 
@@ -138,6 +192,9 @@ export const useRouteStore = defineStore(SetupStoreId.Route, () => {
 
     resetVueRoutes();
 
+    // 清除路由权限缓存
+    clearUserRoutePermissionsCache();
+
     // after reset store, need to re-init constant route
     await initConstantRoute();
   }
@@ -148,101 +205,147 @@ export const useRouteStore = defineStore(SetupStoreId.Route, () => {
     removeRouteFns.length = 0;
   }
 
-  /** init constant route */
+  /**
+   * 初始化常量路由
+   * 该函数负责初始化应用程序的基础路由结构
+   * 只在应用启动时执行一次
+   */
   async function initConstantRoute() {
+    // 如果常量路由已经初始化，则直接返回，避免重复初始化
     if (isInitConstantRoute.value) return;
 
+    // 创建静态路由配置
     const staticRoute = createStaticRoutes();
 
-    if (authRouteMode.value === 'static') {
-      addConstantRoutes(staticRoute.constantRoutes);
-    } else {
-      const { data, error } = await fetchGetConstantRoutes();
+    // 添加常量路由到路由系统中
+    addConstantRoutes(staticRoute.constantRoutes);
 
-      if (!error) {
-        addConstantRoutes(data);
-      } else {
-        // if fetch constant routes failed, use static constant routes
-        addConstantRoutes(staticRoute.constantRoutes);
-      }
-    }
-
+    // 处理常量路由和权限路由的关系
     handleConstantAndAuthRoutes();
 
+    // 设置初始化标志为true，表示常量路由已经初始化完成
     setIsInitConstantRoute(true);
 
+    // 初始化首页标签页
     tabStore.initHomeTab();
   }
 
   /** Init auth route */
   async function initAuthRoute() {
-    // check if user info is initialized
-    if (!authStore.userInfo.userId) {
-      await authStore.initUserInfo();
+    // Get user info
+    await authStore.initUserInfo();
+    // 尝试从缓存加载路由权限
+    console.log('尝试加载缓存路由权限');
+    const hasCache = loadUserRoutePermissionsFromCache();
+    console.log('hasCache', hasCache);
+    // 如果没有缓存，则获取用户路由权限
+    if (!hasCache && authStore.isLogin) {
+      try {
+        console.log('[DataHub路由] 🔑 初始化时获取用户路由权限');
+        const { data, error } = await fetchUserRoutePermissions();
+        console.log('data', data);
+        if (!error && data) {
+          setUserRoutePermissions(data);
+        }
+      } catch (error) {
+        console.error('获取用户路由权限失败:', error);
+      }
     }
-
-    if (authRouteMode.value === 'static') {
-      initStaticAuthRoute();
-    } else {
-      await initDynamicAuthRoute();
-    }
-
+    // 初始化路由
+    await initStaticAuthRoute(hasCache);
+    console.log('[DataHub路由] 🔑 路由已经完全初始化完成');
     tabStore.initHomeTab();
   }
 
   /** Init static auth route */
-  function initStaticAuthRoute() {
-    const { authRoutes: staticAuthRoutes } = createStaticRoutes();
+  async function initStaticAuthRoute(hasCache: boolean = false) {
+    // 这行代码从createStaticRoutes()函数返回的对象中解构出authRoutes属性，并将其赋值给staticAuthRoutes变量
+    // createStaticRoutes()函数返回包含静态路由配置的对象，authRoutes包含了需要权限验证的路由
+    const staticRoute = createStaticRoutes();
+    // 如果是超级管理员，直接使用所有路由
+    // 添加常量路由到路由系统中
+    addConstantRoutes(staticRoute.constantRoutes);
+    // 设置初始化标志为true，表示常量路由已经初始化完成
+    console.log('静态路由加载OK', staticRoute.constantRoutes);
+    setIsInitConstantRoute(true);
 
     if (authStore.isStaticSuper) {
-      addAuthRoutes(staticAuthRoutes);
-    } else {
-      const filteredAuthRoutes = filterAuthRoutesByRoles(staticAuthRoutes, authStore.userInfo.roles);
-
-      addAuthRoutes(filteredAuthRoutes);
+      // 添加权限路由
+      addAuthRoutes(staticRoute.authRoutes);
+      // 处理常量路由和权限路由
+      handleConstantAndAuthRoutes();
+      // 设置认证路由初始化完成标志
+      setIsInitAuthRoute(true);
+      return;
     }
-
+    // 如果不是管理员
+    // 如果没有缓存或者需要刷新权限，则获取最新的路由权限
+    if (!hasCache) {
+      try {
+        const { data, error } = await fetchUserRoutePermissions();
+        if (!error && data) {
+          setUserRoutePermissions(data);
+        }
+      } catch (error) {
+        console.error('获取用户路由权限失败:', error);
+        return;
+      }
+    }
+    console.log("userRoutePermissions", userRoutePermissions.value)
+    // 使用权限过滤路由
+    const filteredAuthRoutes = filterAuthRoutesByPermissions(staticRoute.authRoutes, userRoutePermissions.value);
+    console.log('权限路由过滤OK', filteredAuthRoutes);
+    addAuthRoutes(filteredAuthRoutes);
     handleConstantAndAuthRoutes();
-
     setIsInitAuthRoute(true);
   }
 
   /** Init dynamic auth route */
-  async function initDynamicAuthRoute() {
-    const { data, error } = await fetchGetUserRoutes();
+  // async function initDynamicAuthRoute() {
+  //   const { data, error } = await fetchGetUserRoutes();
+  //
+  //   if (!error) {
+  //     const { routes, home } = data;
+  //
+  //     addAuthRoutes(routes);
+  //
+  //     handleConstantAndAuthRoutes();
+  //
+  //     setRouteHome(home);
+  //
+  //     handleUpdateRootRouteRedirect(home);
+  //
+  //     setIsInitAuthRoute(true);
+  //   } else {
+  //     // if fetch user routes failed, reset store
+  //     authStore.resetStore();
+  //   }
+  // }
 
-    if (!error) {
-      const { routes, home } = data;
-
-      addAuthRoutes(routes);
-
-      handleConstantAndAuthRoutes();
-
-      setRouteHome(home);
-
-      handleUpdateRootRouteRedirect(home);
-
-      setIsInitAuthRoute(true);
-    } else {
-      // if fetch user routes failed, reset store
-      authStore.resetStore();
-    }
-  }
-
-  /** handle constant and auth routes */
+  /**
+   * 处理常量路由和权限路由
+   * 该函数负责合并、排序和注册所有路由，并生成全局菜单和缓存路由
+   */
   function handleConstantAndAuthRoutes() {
+    // 合并常量路由和权限路由
     const allRoutes = [...constantRoutes.value, ...authRoutes.value];
-
+    // 将权限路由缓存起来
+    // 按照路由的order属性对路由进行排序
     const sortRoutes = sortRoutesByOrder(allRoutes);
 
+    // 将路由配置转换为Vue路由格式
     const vueRoutes = getAuthVueRoutes(sortRoutes);
 
+    // 重置现有的Vue路由，清除之前的路由配置
     resetVueRoutes();
 
+    // 将处理后的路由添加到Vue路由器中
     addRoutesToVueRouter(vueRoutes);
 
+    // 根据路由生成全局菜单
     getGlobalMenus(sortRoutes);
 
+    // 获取需要缓存的路由名称列表
     getCacheRoutes(vueRoutes);
   }
 
@@ -266,25 +369,25 @@ export const useRouteStore = defineStore(SetupStoreId.Route, () => {
   function addRemoveRouteFn(fn: () => void) {
     removeRouteFns.push(fn);
   }
-
-  /**
-   * Update root route redirect when auth route mode is dynamic
-   *
-   * @param redirectKey Redirect route key
-   */
-  function handleUpdateRootRouteRedirect(redirectKey: LastLevelRouteKey) {
-    const redirect = getRoutePath(redirectKey);
-
-    if (redirect) {
-      const rootRoute: CustomRoute = { ...ROOT_ROUTE, redirect };
-
-      router.removeRoute(rootRoute.name);
-
-      const [rootVueRoute] = getAuthVueRoutes([rootRoute]);
-
-      router.addRoute(rootVueRoute);
-    }
-  }
+  //
+  // /**
+  //  * Update root route redirect when auth route mode is dynamic
+  //  *
+  //  * @param redirectKey Redirect route key
+  //  */
+  // function handleUpdateRootRouteRedirect(redirectKey: LastLevelRouteKey) {
+  //   const redirect = getRoutePath(redirectKey);
+  //
+  //   if (redirect) {
+  //     const rootRoute: CustomRoute = { ...ROOT_ROUTE, redirect };
+  //
+  //     router.removeRoute(rootRoute.name);
+  //
+  //     const [rootVueRoute] = getAuthVueRoutes([rootRoute]);
+  //
+  //     router.addRoute(rootVueRoute);
+  //   }
+  // }
 
   /**
    * Get is auth route exist
@@ -298,14 +401,8 @@ export const useRouteStore = defineStore(SetupStoreId.Route, () => {
       return false;
     }
 
-    if (authRouteMode.value === 'static') {
-      const { authRoutes: staticAuthRoutes } = createStaticRoutes();
-      return isRouteExistByRouteName(routeName, staticAuthRoutes);
-    }
-
-    const { data } = await fetchIsRouteExist(routeName);
-
-    return data;
+    const { authRoutes: staticAuthRoutes } = createStaticRoutes();
+    return isRouteExistByRouteName(routeName, staticAuthRoutes);
   }
 
   /**
@@ -319,11 +416,63 @@ export const useRouteStore = defineStore(SetupStoreId.Route, () => {
 
   async function onRouteSwitchWhenLoggedIn() {
     await authStore.initUserInfo();
+
+    // 如果用户已登录但路由权限列表被清空了，则再次主动获取用户路由权限
+    if (authStore.isLogin && (!userRoutePermissions.value || userRoutePermissions.value.length === 0) && !authStore.isStaticSuper) {
+      try {
+        console.log('[DataHub路由] 🔑 获取用户路由权限');
+        const { data, error } = await fetchUserRoutePermissions();
+        if (!error && data) {
+          setUserRoutePermissions(data);
+
+          // 如果认证路由尚未初始化，则初始化认证路由
+          if (!isInitAuthRoute.value) {
+            console.log('[DataHub路由] 🔑 获取静态路由权限,isInitAuthRoute 获取认证路由');
+            await initAuthRoute();
+          } else {
+            // 如果认证路由已初始化，则重新过滤路由
+            const { authRoutes: staticAuthRoutes } = createStaticRoutes();
+            const filteredAuthRoutes = authStore.isStaticSuper
+              ? staticAuthRoutes
+              : filterAuthRoutesByPermissions(staticAuthRoutes, userRoutePermissions.value);
+
+            addAuthRoutes(filteredAuthRoutes);
+            handleConstantAndAuthRoutes();
+          }
+        }
+      } catch (error) {
+        console.error('获取用户路由权限失败:', error);
+      }
+    }
   }
 
   async function onRouteSwitchWhenNotLoggedIn() {
     // some global init logic if it does not need to be logged in
   }
+
+  // /**
+  //  * 刷新用户路由权限
+  //  *
+  //  * 用于用户权限变更后重新获取路由权限
+  //  */
+  // async function refreshUserRoutePermissions() {
+  //   try {
+  //     console.log("刷新路由")
+  //     const { data, error } = await fetchUserRoutePermissions();
+  //     if (!error && data) {
+  //       setUserRoutePermissions(data);
+  //
+  //       // 重新初始化路由
+  //       setIsInitAuthRoute(false);
+  //       await initAuthRoute();
+  //       return true;
+  //     }
+  //     return false;
+  //   } catch (error) {
+  //     console.error('刷新用户路由权限失败:', error);
+  //     return false;
+  //   }
+  // }
 
   return {
     resetStore,
@@ -343,6 +492,7 @@ export const useRouteStore = defineStore(SetupStoreId.Route, () => {
     getIsAuthRouteExist,
     getSelectedMenuKeyPath,
     onRouteSwitchWhenLoggedIn,
-    onRouteSwitchWhenNotLoggedIn
+    onRouteSwitchWhenNotLoggedIn,
+    userRoutePermissions
   };
 });

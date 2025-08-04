@@ -30,4 +30,8 @@ public interface UserMapper extends GenericMapper<User> {
 
     List<User> querySuperUsers(@Param("roleId") Long roleId);
 
+    int updatePassWordById(@Param("userId") Long userId,
+                           @Param("password") String newPassword);
+
+    Integer disabledUser(@Param("userList") List<Long> idList);
 }

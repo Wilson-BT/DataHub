@@ -9,7 +9,7 @@ import { $t } from '@/locales';
 defineOptions({ name: 'UserAvatar' });
 
 const authStore = useAuthStore();
-const { routerPushByKey, toLogin } = useRouterPush();
+const { routerPush, toLogin } = useRouterPush();
 const { SvgIconVNode } = useSvgIcon();
 
 function loginOrRegister() {
@@ -56,9 +56,8 @@ function logout() {
 function handleDropdown(key: DropdownKey) {
   if (key === 'logout') {
     logout();
-  } else {
-    // If your other options are jumps from other routes, they will be directly supported here
-    routerPushByKey(key);
+  } else if (key === 'user-center') {
+    routerPush('/user-management/user-center');
   }
 }
 </script>

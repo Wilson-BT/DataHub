@@ -1,203 +1,102 @@
+/**
+ * 自定义路由配置文件
+ * 
+ * 功能说明：
+ * 1. 定义 customRoutes 数组（手动配置的特殊路由）
+ * 2. 合并自动生成的路由和自定义路由
+ * 3. 创建静态路由和认证路由
+ * 4. 提供路由权限分离逻辑
+ * 
+ * 路由类型：
+ * - 自动生成路由：基于 /src/views/ 目录结构自动创建
+ * - 自定义路由：需要特殊配置的路由（如异常页面）
+ * - 常量路由：无需认证即可访问的路由
+ * - 认证路由：需要登录和权限验证的路由
+ * 
+ * @link https://github.com/soybeanjs/elegant-router?tab=readme-ov-file#custom-route
+ */
+
 import type { CustomRoute, ElegantConstRoute, ElegantRoute } from '@elegant-router/types';
 import { generatedRoutes } from '../elegant/routes';
 import { layouts, views } from '../elegant/imports';
 import { transformElegantRoutesToVueRoutes } from '../elegant/transform';
 
 /**
- * custom routes
- *
- * @link https://github.com/soybeanjs/elegant-router?tab=readme-ov-file#custom-route
+ * 自定义路由配置数组
+ * 
+ * 用途：定义需要特殊配置的路由，如：
+ * - 异常页面路由（403、404、500）
+ * - 需要特殊权限的路由
+ * - 复杂的嵌套路由结构
+ * 
+ * 注意：
+ * - 普通页面路由会由 elegant-router 自动生成，无需在此配置
+ * - 此处配置的路由会与自动生成的路由合并
  */
 const customRoutes: CustomRoute[] = [
-  {
-    name: 'exception',
-    path: '/exception',
-    component: 'layout.base',
-    meta: {
-      title: 'exception',
-      i18nKey: 'route.exception',
-      icon: 'ant-design:exception-outlined',
-      order: 7
-    },
-    children: [
-      {
-        name: 'exception_403',
-        path: '/exception/403',
-        component: 'view.403',
-        meta: {
-          title: 'exception_403',
-          i18nKey: 'route.exception_403',
-          icon: 'ic:baseline-block'
-        }
-      },
-      {
-        name: 'exception_404',
-        path: '/exception/404',
-        component: 'view.404',
-        meta: {
-          title: 'exception_404',
-          i18nKey: 'route.exception_404',
-          icon: 'ic:baseline-web-asset-off'
-        }
-      },
-      {
-        name: 'exception_500',
-        path: '/exception/500',
-        component: 'view.500',
-        meta: {
-          title: 'exception_500',
-          i18nKey: 'route.exception_500',
-          icon: 'ic:baseline-wifi-off'
-        }
-      }
-    ]
-  },
-  {
-    name: 'document',
-    path: '/document',
-    component: 'layout.base',
-    meta: {
-      title: 'document',
-      i18nKey: 'route.document',
-      order: 2,
-      icon: 'mdi:file-document-multiple-outline'
-    },
-    children: [
-      {
-        name: 'document_antd',
-        path: '/document/antd',
-        component: 'view.iframe-page',
-        props: {
-          url: 'https://antdv.com/components/overview-cn'
-        },
-        meta: {
-          title: 'document_antd',
-          i18nKey: 'route.document_antd',
-          order: 7,
-          icon: 'logos:ant-design'
-        }
-      },
-      {
-        name: 'document_naive',
-        path: '/document/naive',
-        component: 'view.iframe-page',
-        props: {
-          url: 'https://www.UI.com/zh-CN/os-theme/docs/introduction'
-        },
-        meta: {
-          title: 'document_naive',
-          i18nKey: 'route.document_naive',
-          order: 6,
-          icon: 'logos:naiveui'
-        }
-      },
-      {
-        name: 'document_element-plus',
-        path: '/document/element-plus',
-        component: 'view.iframe-page',
-        props: {
-          url: 'https://element-plus.org/zh-CN/'
-        },
-        meta: {
-          title: 'document_element-plus',
-          i18nKey: 'route.document_element-plus',
-          order: 7,
-          icon: 'ep:element-plus'
-        }
-      },
-      {
-        name: 'document_alova',
-        path: '/document/alova',
-        component: 'view.iframe-page',
-        props: {
-          url: 'https://alova.js.org'
-        },
-        meta: {
-          title: 'document_alova',
-          i18nKey: 'route.document_alova',
-          order: 8,
-          localIcon: 'alova'
-        }
-      },
-      {
-        name: 'document_project',
-        path: '/document/project',
-        component: 'view.iframe-page',
-        props: {
-          url: 'https://docs.soybeanjs.cn/zh'
-        },
-        meta: {
-          title: 'document_project',
-          i18nKey: 'route.document_project',
-          order: 1,
-          localIcon: 'logo'
-        }
-      },
-      {
-        name: 'document_project-link',
-        path: '/document/project-link',
-        component: 'view.iframe-page',
-        meta: {
-          title: 'document_project-link',
-          i18nKey: 'route.document_project-link',
-          order: 2,
-          localIcon: 'logo',
-          // use href to open the page, the routeName must be ends with '-link'
-          href: 'https://docs.soybeanjs.cn/zh'
-        }
-      },
-      {
-        name: 'document_unocss',
-        path: '/document/unocss',
-        component: 'view.iframe-page',
-        props: {
-          url: 'https://unocss.dev/'
-        },
-        meta: {
-          title: 'document_unocss',
-          i18nKey: 'route.document_unocss',
-          order: 5,
-          icon: 'logos:unocss'
-        }
-      },
-      {
-        name: 'document_vite',
-        path: '/document/vite',
-        component: 'view.iframe-page',
-        props: {
-          url: 'https://cn.vitejs.dev/'
-        },
-        meta: {
-          title: 'document_vite',
-          i18nKey: 'route.document_vite',
-          order: 4,
-          icon: 'logos:vitejs'
-        }
-      },
-      {
-        name: 'document_vue',
-        path: '/document/vue',
-        component: 'view.iframe-page',
-        props: {
-          url: 'https://cn.vuejs.org/'
-        },
-        meta: {
-          title: 'document_vue',
-          i18nKey: 'route.document_vue',
-          order: 3,
-          icon: 'logos:vue'
-        }
-      }
-    ]
-  }
+  // {
+  //   name: 'exception',
+  //   path: '/exception',
+  //   component: 'layout.base',
+  //   meta: {
+  //     title: 'exception',
+  //     i18nKey: 'route.exception',
+  //     icon: 'ant-design:exception-outlined',
+  //     order: 4
+  //   },
+  //   children: [
+  //     {
+  //       name: 'exception_403',
+  //       path: '/exception/403',
+  //       component: 'view.403',
+  //       meta: {
+  //         title: 'exception_403',
+  //         i18nKey: 'route.exception_403',
+  //         icon: 'ic:baseline-block'
+  //       }
+  //     },
+  //     {
+  //       name: 'exception_404',
+  //       path: '/exception/404',
+  //       component: 'view.404',
+  //       meta: {
+  //         title: 'exception_404',
+  //         i18nKey: 'route.exception_404',
+  //         icon: 'ic:baseline-web-asset-off'
+  //       }
+  //     },
+  //     {
+  //       name: 'exception_500',
+  //       path: '/exception/500',
+  //       component: 'view.500',
+  //       meta: {
+  //         title: 'exception_500',
+  //         i18nKey: 'route.exception_500',
+  //         icon: 'ic:baseline-wifi-off'
+  //       }
+  //     }
+  //   ]
+  // }
 ];
 
-/** create routes when the auth route mode is static */
+/**
+ * 创建静态路由配置
+ * 
+ * 功能：将所有路由（自定义 + 自动生成）分类为：
+ * - constantRoutes: 常量路由（无需认证，如登录页、错误页）
+ * - authRoutes: 认证路由（需要登录和权限验证）
+ * 
+ * 分类依据：
+ * - 如果路由的 meta.constant 为 true，则为常量路由
+ * - 否则为认证路由
+ * 
+ * @returns 包含常量路由和认证路由的对象
+ */
 export function createStaticRoutes() {
   const constantRoutes: ElegantRoute[] = [];
-
   const authRoutes: ElegantRoute[] = [];
 
+  // 合并自定义路由和自动生成的路由
   [...customRoutes, ...generatedRoutes].forEach(item => {
     if (item.meta?.constant) {
       constantRoutes.push(item);
@@ -213,9 +112,17 @@ export function createStaticRoutes() {
 }
 
 /**
- * Get auth vue routes
- *
- * @param routes Elegant routes
+ * 获取认证后的 Vue 路由
+ * 
+ * 功能：将 elegant-router 格式的路由转换为 Vue Router 可用的格式
+ * 
+ * 转换过程：
+ * 1. 处理布局组件和视图组件的映射
+ * 2. 转换路由结构为 Vue Router 格式
+ * 3. 应用懒加载和代码分割
+ * 
+ * @param routes Elegant 格式的路由数组
+ * @returns Vue Router 格式的路由数组
  */
 export function getAuthVueRoutes(routes: ElegantConstRoute[]) {
   return transformElegantRoutesToVueRoutes(routes, layouts, views);

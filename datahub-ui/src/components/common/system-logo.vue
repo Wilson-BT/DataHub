@@ -4,6 +4,7 @@ defineOptions({ name: 'SystemLogo' });
 
 <template>
   <icon-local-logo />
+  <!-- <img src="/DataHubLogo.png" alt="DataHub Logo" class="h-full w-auto" /> -->
 </template>
 
 <style scoped></style>

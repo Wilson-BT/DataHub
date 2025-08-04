@@ -53,7 +53,7 @@ public class TableQueryProxy<T> {
             sqlItem -> {
                 // 清理SQL语句前后的换行符、回车符、空格和分号
                 // 移除前后的换行符和回车符
-                sqlItem = sqlItem.trim().replaceAll("^[\n\r]+|[\n\r]+|[\n]+$", "");
+                sqlItem = sqlItem.trim().replaceAll("^[\n]+|[\n]+$", "").replaceAll("^[\r\n]+|[\n\r]+$", "");
                 // 我只想判断 select 语句结尾是否是 limit 数字，比如 limit 111 或者 limit 000,222 这两种方式
                 if (sqlItem.toLowerCase().startsWith("select") && !sqlItem.toLowerCase().contains("limit")) {
                     sqlItem += " LIMIT " + limit;
@@ -103,6 +103,7 @@ public class TableQueryProxy<T> {
     }
 
     public T executeDownload(DataSource dataSource, String sql, int limit, Function<JdbcResult, T> resultHandler) throws Exception {
+        // limit 值,如果没有指定,则取默认值
         List<String> sqlList = parseSql(sql, limit);
         // 获取数据库类型
         DbType dbType = DbType.valueOf(dataSource.getType());

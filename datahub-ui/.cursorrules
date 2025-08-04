@@ -1,0 +1,502 @@
+# DataHub-UI 项目开发规范
+
+## 项目概述
+DataHub-UI 是一个现代化的Vue 3数据平台前端项目，采用TypeScript + Composition API + Element Plus技术栈，使用Vite作为构建工具。
+
+## 核心技术栈
+- **框架**: Vue 3.4+ with Composition API
+- **语言**: TypeScript 5.0+
+- **构建工具**: Vite 5.0+
+- **UI框架**: Element Plus
+- **状态管理**: Pinia
+- **路由**: Vue Router 4
+- **HTTP客户端**: 支持Axios和Alova两种方案
+- **样式**: SCSS + UnoCSS
+- **图标**: unplugin-icons (支持多种图标库)
+- **国际化**: Vue I18n
+- **主题**: 动态主题切换系统
+- **工具链**: ESLint + Prettier + TypeScript
+
+## 项目架构
+
+### 目录结构
+```
+datahub-ui/
+├── src/
+│   ├── assets/           # 静态资源
+│   │   ├── imgs/         # 图片文件
+│   │   └── svg-icon/     # SVG图标（自动导入）
+│   ├── components/       # 公共组件
+│   │   ├── advanced/     # 高级组件
+│   │   ├── common/       # 通用组件
+│   │   └── custom/       # 自定义组件
+│   ├── constants/        # 常量定义
+│   ├── enum/            # 枚举定义
+│   ├── hooks/           # 自定义Hook
+│   │   ├── business/    # 业务Hook
+│   │   └── common/      # 通用Hook
+│   ├── layouts/         # 布局组件
+│   ├── locales/         # 国际化
+│   ├── plugins/         # 插件配置
+│   ├── router/          # 路由配置
+│   ├── service/         # API服务层（Axios方案）
+│   ├── service-alova/   # API服务层（Alova方案）
+│   ├── store/           # 状态管理
+│   ├── styles/          # 全局样式
+│   ├── theme/           # 主题配置
+│   ├── typings/         # 类型定义
+│   ├── utils/           # 工具函数
+│   └── views/           # 页面组件
+├── build/               # 构建配置
+├── packages/            # Monorepo包
+└── public/              # 公共静态文件
+```
+
+## 组件架构
+
+### 内置组件库
+项目使用Element Plus作为基础UI库，同时扩展了以下组件：
+
+#### 通用组件 (src/components/common/)
+- `system-logo.vue` - 系统Logo组件
+- `better-scroll.vue` - 优化滚动组件
+- `dark-mode-container.vue` - 暗色模式容器
+- `hover-container.vue` - 悬停效果容器
+- `icon-picker.vue` - 图标选择器
+- `lang-switch.vue` - 语言切换器
+- `loading-empty-wrapper.vue` - 加载/空状态包装器
+- `pin-toggle.vue` - 固定切换组件
+- `theme-schema-switch.vue` - 主题模式切换
+
+#### 高级组件 (src/components/advanced/)
+- `count-to.vue` - 数字动画组件
+- `table-header-operation.vue` - 表格头部操作组件
+
+#### 自定义组件 (src/components/custom/)
+- `button-icon.vue` - 图标按钮
+- `context-menu.vue` - 右键菜单
+- `full-screen.vue` - 全屏组件
+- `global-search.vue` - 全局搜索
+- `image-verify.vue` - 图片验证码
+- `table-column-setting.vue` - 表格列设置
+- `tab-detail.vue` - 标签详情
+- `web-socket.vue` - WebSocket组件
+
+### 布局组件 (src/layouts/)
+- `base-layout/` - 基础布局
+- `blank-layout/` - 空白布局
+- `modules/` - 布局模块
+  - `global-breadcrumb/` - 全局面包屑
+  - `global-content/` - 全局内容区
+  - `global-footer/` - 全局页脚
+  - `global-header/` - 全局头部
+  - `global-logo/` - 全局Logo
+  - `global-menu/` - 全局菜单
+  - `global-search/` - 全局搜索
+  - `global-sider/` - 全局侧边栏
+  - `global-tab/` - 全局标签页
+  - `theme-drawer/` - 主题抽屉
+
+## 页面组件结构
+
+### 内置页面 (src/views/_builtin/)
+- `403/` - 403无权限页面
+- `404/` - 404页面
+- `500/` - 500错误页面
+- `iframe-page/` - iframe页面
+- `login/` - 登录页面
+  - `modules/` - 登录模块
+    - `bind-wechat.vue` - 微信绑定
+    - `pwd-login.vue` - 密码登录
+    - `reset-pwd.vue` - 重置密码
+
+### 业务页面
+- `about/` - 关于页面
+- `datahub/` - DataHub核心功能页面
+- `function/` - 功能页面
+- `home/` - 首页
+- `manage/` - 管理页面
+- `plugin/` - 插件页面
+- `user-center/` - 用户中心
+
+## 开发规范
+
+### TypeScript规范
+```typescript
+// 1. 接口定义使用PascalCase
+interface UserInfo {
+  id: number;
+  name: string;
+  email: string;
+}
+
+// 2. 类型定义统一放在typings目录
+// typings/api.d.ts - API相关类型
+// typings/app.d.ts - 应用相关类型
+// typings/common.d.ts - 通用类型
+
+// 3. 组件Props类型定义
+interface Props {
+  title: string;
+  data?: any[];
+}
+const props = withDefaults(defineProps<Props>(), {
+  data: () => []
+});
+
+// 4. 事件类型定义
+const emit = defineEmits<{
+  'update:modelValue': [value: any];
+  'change': [value: any];
+}>();
+```
+
+### Vue 3 Composition API规范
+```vue
+<template>
+  <!-- 1. 使用语义化的HTML结构 -->
+  <div class="component-name">
+    <header class="component-header">
+      <!-- 头部内容 -->
+    </header>
+    <main class="component-content">
+      <!-- 主要内容 -->
+    </main>
+  </div>
+</template>
+
+<script setup lang="ts">
+// 2. 导入顺序：Vue API -> 第三方库 -> 项目内部
+import { ref, computed, onMounted } from 'vue';
+import { ElMessage } from 'element-plus';
+import { useUserStore } from '@/store/modules/user';
+
+// 3. 定义组件名
+defineOptions({ name: 'ComponentName' });
+
+// 4. Props定义
+interface Props {
+  title: string;
+  data?: any[];
+}
+const props = withDefaults(defineProps<Props>(), {
+  data: () => []
+});
+
+// 5. Emits定义
+const emit = defineEmits<{
+  'update:modelValue': [value: any];
+}>();
+
+// 6. 响应式数据
+const loading = ref(false);
+const items = ref<any[]>([]);
+
+// 7. 计算属性
+const filteredItems = computed(() => {
+  return items.value.filter(item => item.active);
+});
+
+// 8. 方法定义
+const handleClick = () => {
+  // 处理逻辑
+};
+
+// 9. 生命周期
+onMounted(() => {
+  // 初始化逻辑
+});
+</script>
+
+<style lang="scss" scoped>
+// 10. 使用SCSS和scoped样式
+.component-name {
+  // 组件根样式
+  
+  &-header {
+    // 头部样式
+  }
+  
+  &-content {
+    // 内容样式
+  }
+}
+</style>
+```
+
+### 图标使用规范
+```vue
+<template>
+  <!-- 1. 本地SVG图标 (src/assets/svg-icon/) -->
+  <icon-local-logo />
+  <icon-local-background />
+  
+  <!-- 2. Iconify图标库 -->
+  <icon-mdi-account />
+  <icon-carbon-user-avatar />
+  
+  <!-- 3. Element Plus图标 -->
+  <ElIcon><User /></ElIcon>
+</template>
+
+<script setup lang="ts">
+// Element Plus图标需要导入
+import { User } from '@element-plus/icons-vue';
+</script>
+```
+
+### 状态管理规范 (Pinia)
+```typescript
+// store/modules/example.ts
+import { defineStore } from 'pinia';
+
+interface ExampleState {
+  data: any[];
+  loading: boolean;
+}
+
+export const useExampleStore = defineStore('example', () => {
+  // 状态
+  const state = reactive<ExampleState>({
+    data: [],
+    loading: false
+  });
+
+  // 计算属性
+  const filteredData = computed(() => {
+    return state.data.filter(item => item.active);
+  });
+
+  // 方法
+  const fetchData = async () => {
+    state.loading = true;
+    try {
+      // API调用
+    } finally {
+      state.loading = false;
+    }
+  };
+
+  return {
+    ...toRefs(state),
+    filteredData,
+    fetchData
+  };
+});
+```
+
+### API服务层规范
+```typescript
+// service/api/example.ts (Axios方案)
+import { request } from '../request';
+
+export interface ApiResponse<T = any> {
+  data: T;
+  message: string;
+  code: number;
+}
+
+export interface ExampleItem {
+  id: number;
+  name: string;
+}
+
+// 获取列表
+export const getExampleList = (params: {
+  pageNo: number;
+  pageSize: number;
+}): Promise<ApiResponse<ExampleItem[]>> => {
+  return request.get('/api/example/list', { params });
+};
+
+// 创建项目
+export const createExample = (data: {
+  name: string;
+}): Promise<ApiResponse<ExampleItem>> => {
+  return request.post('/api/example', data);
+};
+```
+
+### Hook使用规范
+```typescript
+// hooks/business/use-example.ts
+export const useExample = () => {
+  const loading = ref(false);
+  const data = ref<any[]>([]);
+
+  const fetchData = async () => {
+    loading.value = true;
+    try {
+      const response = await getExampleList({ pageNo: 1, pageSize: 10 });
+      data.value = response.data;
+    } finally {
+      loading.value = false;
+    }
+  };
+
+  return {
+    loading: readonly(loading),
+    data: readonly(data),
+    fetchData
+  };
+};
+```
+
+## 路由配置
+
+### 路由结构
+```typescript
+// router/elegant/routes.ts
+const routes: RouteRecordRaw[] = [
+  {
+    path: '/login',
+    component: () => import('@/views/_builtin/login/index.vue'),
+    meta: {
+      title: 'routes.login',
+      constant: true,
+      hideInMenu: true
+    }
+  },
+  {
+    path: '/home',
+    component: () => import('@/views/home/index.vue'),
+    meta: {
+      title: 'routes.home',
+      icon: 'mdi:home'
+    }
+  }
+];
+```
+
+## 主题和样式
+
+### 主题配置
+```typescript
+// theme/settings.ts
+export const themeSettings = {
+  themeColor: '#646cff',
+  themeColorList: [
+    '#1890ff', '#409eff', '#007bff', '#0d6efd',
+    '#6366f1', '#8b5cf6', '#d946ef', '#ec4899'
+  ],
+  darkMode: false,
+  layout: 'vertical',
+  page: {
+    animate: true,
+    animateMode: 'fade-slide'
+  }
+};
+```
+
+### 样式规范
+```scss
+// 1. 使用SCSS变量和混合
+$primary-color: #646cff;
+$border-radius: 6px;
+
+@mixin flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+// 2. 使用UnoCSS原子类
+.container {
+  @apply flex items-center justify-center p-4 rounded-lg;
+}
+
+// 3. 响应式设计
+@media (max-width: 768px) {
+  .mobile-hidden {
+    display: none;
+  }
+}
+```
+
+## 国际化
+
+### 语言配置
+```typescript
+// locales/langs/zh-cn.ts
+export default {
+  system: {
+    title: 'DataHub数据平台'
+  },
+  page: {
+    login: {
+      common: {
+        userNamePlaceholder: '请输入用户名',
+        passwordPlaceholder: '请输入密码'
+      }
+    }
+  }
+};
+```
+
+## 构建和部署
+
+### Vite配置特性
+- **插件系统**: 自动导入、图标处理、Mock数据等
+- **环境配置**: 开发、测试、生产环境分离
+- **代码分割**: 路由和第三方库分离打包
+- **构建优化**: 压缩、Tree Shaking、资源优化
+
+### 环境变量
+```env
+# .env.development
+VITE_ICON_PREFIX=icon
+VITE_ICON_LOCAL_PREFIX=local-icon
+VITE_BASE_URL=/
+VITE_HTTP_PROXY=true
+```
+
+## 开发最佳实践
+
+### 1. 组件设计原则
+- 单一职责：每个组件只负责一个功能
+- 可复用性：组件应该可以在不同场景下复用
+- 可组合性：大组件由小组件组合而成
+- 类型安全：所有Props和事件都有明确的类型定义
+
+### 2. 性能优化
+- 使用`defineAsyncComponent`进行组件懒加载
+- 合理使用`computed`和`watch`
+- 避免在模板中使用复杂计算
+- 使用`v-memo`优化列表渲染
+
+### 3. 错误处理
+- 使用全局错误处理机制
+- API调用统一错误处理
+- 用户友好的错误提示
+
+### 4. 代码质量
+- ESLint + Prettier自动格式化
+- TypeScript严格模式
+- 单元测试覆盖核心逻辑
+- Git提交规范
+
+## 禁止事项
+- 禁止直接操作DOM，使用Vue的响应式系统
+- 禁止使用var声明变量，使用const/let
+- 禁止在模板中进行复杂逻辑运算
+- 禁止直接修改Props数据
+- 禁止在setup中使用this
+- 禁止硬编码API地址，使用环境变量
+- 禁止忽略TypeScript类型检查
+
+## IDE配置建议
+推荐VSCode插件：
+- Vue Language Features (Volar)
+- TypeScript Vue Plugin (Volar)
+- ESLint
+- Prettier
+- UnoCSS
+- Auto Rename Tag
+- GitLens
+
+## 注意事项
+1. 所有新功能开发都应该遵循本规范
+2. 代码提交前必须通过ESLint检查
+3. 组件开发完成后需要编写使用文档
+4. API接口变更需要同步更新类型定义
+5. 保持代码简洁、可读、可维护 

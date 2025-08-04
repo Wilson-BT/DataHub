@@ -5,7 +5,7 @@ import { useAuthStore } from '@/store/modules/auth';
 import { $t } from '@/locales';
 import { getServiceBaseURL } from '@/utils/service';
 import featureUsers20241014 from '../mocks/feature-users-20241014';
-import { getAuthorization, handleRefreshToken, showErrorMsg } from './shared';
+import { getAuthorization, showErrorMsg } from './shared';
 import type { RequestInstanceState } from './type';
 
 const isHttpProxy = import.meta.env.DEV && import.meta.env.VITE_HTTP_PROXY === 'Y';
@@ -36,16 +36,7 @@ export const alova = createAlovaRequest(
       config.headers.Authorization = Authorization;
       config.headers.apifoxToken = 'XL299LiMEDZ0H5h3A29PxwQXdMJqWyY2';
     },
-    tokenRefresher: {
-      async isExpired(response) {
-        const expiredTokenCodes = import.meta.env.VITE_SERVICE_EXPIRED_TOKEN_CODES?.split(',') || [];
-        const { code } = await response.clone().json();
-        return expiredTokenCodes.includes(String(code));
-      },
-      async handler() {
-        await handleRefreshToken();
-      }
-    },
+
     async isBackendSuccess(response) {
       // when the backend response code is "0000"(default), it means the request is success
       // to change this logic by yourself, you can modify the `VITE_SERVICE_SUCCESS_CODE` in `.env` file

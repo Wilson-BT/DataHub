@@ -5,7 +5,7 @@
  import com.alibaba.excel.metadata.GlobalConfiguration;
  import com.alibaba.excel.metadata.data.WriteCellData;
  import com.alibaba.excel.metadata.property.ExcelContentProperty;
- import com.dpline.common.util.DateUtil;
+ import com.dpline.common.utils.DateUtil;
 
  import java.sql.Date;
 

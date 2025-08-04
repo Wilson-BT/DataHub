@@ -5,16 +5,20 @@ import com.dpline.api.tablequery.OriginResultSet;
 import com.dpline.api.tablequery.TableQueryProxy;
 import com.dpline.api.tablequery.TableQuerySql;
 import com.dpline.api.utils.SqlQueryDownloadTool;
+import com.dpline.common.Constants;
 import com.dpline.common.enums.CatalogType;
 import com.dpline.common.enums.CategoryType;
 import com.dpline.common.enums.FileType;
 import com.dpline.common.enums.ResultStatus;
 import com.dpline.common.utils.ExceptionUtil;
+import com.dpline.common.utils.PropertyUtils;
 import com.dpline.common.utils.StringUtils;
 import com.dpline.dao.Dto.SqlQueryResult;
 import com.dpline.dao.Dto.TableColumnDto;
 import com.dpline.dao.Dto.TableStructureDto;
 import com.dpline.dao.Dto.TablePreviewDto;
+import com.dpline.dao.entity.SqlNote;
+import com.dpline.dao.mapper.SqlNoteMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.dpline.api.config.Result;
@@ -30,6 +34,7 @@ import com.dpline.datasource.provider.DataSourceClientProvider;
 import com.dpline.datasource.util.DataSourceUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.servlet.http.HttpServletResponse;
 import java.sql.Connection;
@@ -61,6 +66,9 @@ public class DataQueryServiceImpl implements DataQueryService {
 
     @Autowired
     private DataSourceMapper dataSourceMapper;
+
+    @Autowired
+    private SqlNoteMapper sqlNoteMapper;
 
     /**
      * 执行SQL查询（支持catalog）
@@ -838,6 +846,7 @@ public class DataQueryServiceImpl implements DataQueryService {
     @Override
     public void downloadSqlExecute(SqlExecuteRequest request, HttpServletResponse response) {
         // 查询数据库，并导出数据
+        int limit = Math.min(request.getLimit(), PropertyUtils.getInt(Constants.COMMON_PROPERTIES_PATH));
         try {
             DataSource dataSource = dataSourceMapper.selectById(request.getDataSourceId());
             if (Asserts.isNull(dataSource)) {
@@ -864,7 +873,7 @@ public class DataQueryServiceImpl implements DataQueryService {
             };
             new TableQueryProxy<String>().executeDownload(dataSource,
                     request.getSql(),
-                    0,
+                    limit,
                     resultHandler);
         } catch (Exception exception){
             logger.error(ExceptionUtil.stacktraceToString(exception));
@@ -1086,5 +1095,256 @@ public class DataQueryServiceImpl implements DataQueryService {
         }
     }
 
+    /**
+     * 搜索表名
+     * 根据关键词搜索表名，返回与树形结构一致的数据格式
+     *
+     * @param dataSourceId 数据源ID
+     * @param keyword 搜索关键词
+     * @return 符合条件的表结构树
+     */
+    @Override
+    public Result<Object> searchTables(Long dataSourceId, String keyword) throws ExecutionException {
+        try {
+            // 参数校验
+            if (Asserts.isNull(dataSourceId) || StringUtils.isBlank(keyword)) {
+                logger.error("数据源ID或搜索关键词不能为空");
+                return Result.error(StatusEnum.SELECT_EXCEPTION);
+            }
 
+            // 查询数据源信息
+            DataSource dataSource = dataSourceMapper.selectById(dataSourceId);
+            if (Asserts.isNull(dataSource)) {
+                logger.error("数据源不存在，dataSourceId: {}", dataSourceId);
+                return Result.error(StatusEnum.DATASOURCE_NOT_EXIST);
+            }
+
+            // 获取数据库类型
+            DbType dbType = DbType.valueOf(dataSource.getType());
+            logger.info("搜索表名，数据源类型: {}, 关键词: {}", dbType, keyword);
+
+            // 解析连接参数
+            ConnectionParam connectionParam = DataSourceUtils.buildConnectionParams(dbType, dataSource.getConnectionParams());
+            
+            // 搜索表名
+            List<TreeNode> searchResults = searchTablesByKeyword(dataSource, connectionParam, keyword);
+            
+            // 构建树形结构
+            List<TreeNode> treeStructure = buildTreeStructureFromSearchResults(searchResults);
+            
+            logger.info("成功搜索到 {} 个匹配的表", searchResults.size());
+            return Result.success(treeStructure);
+
+        } catch (Exception e) {
+            logger.error("搜索表名失败，dataSourceId: {}, keyword: {}", dataSourceId, keyword, e);
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+    }
+
+
+    /**
+     * 根据关键词搜索表名
+     */
+    private List<TreeNode> searchTablesByKeyword(DataSource dataSource, ConnectionParam connectionParam, 
+                                               String keyword) throws Exception {
+        List<TreeNode> results = new ArrayList<>();
+        DbType dbType = DbType.valueOf(dataSource.getType());
+        
+        try (Connection connection = DataSourceClientProvider.getInstance().getConnection(dbType, connectionParam)) {
+            // 构建搜索SQL
+            String searchSql = buildTableSearchSql(dbType, keyword);
+            logger.info("执行表名搜索SQL: {}", searchSql);
+            
+            try (PreparedStatement statement = connection.prepareStatement(searchSql);
+                 ResultSet resultSet = statement.executeQuery()) {
+                
+                while (resultSet.next()) {
+                    String catalogName = resultSet.getString("TABLE_CAT");
+                    String databaseName = resultSet.getString("TABLE_SCHEM");
+                    String tableName = resultSet.getString("TABLE_NAME");
+                    String tableType = resultSet.getString("TABLE_TYPE");
+                    String comment = resultSet.getString("REMARKS");
+                    
+                    // 确定节点类型
+                    String nodeType = "TABLE".equalsIgnoreCase(tableType) ? "table" : "view";
+                    
+                    // 创建树节点
+                    TreeNode tableNode = new TreeNode();
+                    tableNode.setId(catalogName + "." + databaseName + "." + tableName);
+                    tableNode.setLabel(tableName);
+                    tableNode.setType(nodeType);
+                    tableNode.setCatalog(catalogName);
+                    tableNode.setDatabase(databaseName);
+//                    tableNode.setComment(comment);
+                    tableNode.setIsLeaf(true);
+                    
+                    results.add(tableNode);
+                }
+            }
+        }
+        
+        return results;
+    }
+    
+    /**
+     * 构建表名搜索SQL
+     */
+    private String buildTableSearchSql(DbType dbType, String keyword) {
+        StringBuilder sql = new StringBuilder();
+        
+        switch (dbType) {
+            case STARROCKS:
+            case DORIS:
+                sql.append("SELECT TABLE_CAT, TABLE_SCHEM, TABLE_NAME, TABLE_TYPE, REMARKS FROM INFORMATION_SCHEMA.TABLES WHERE ");
+                
+                // 添加表名搜索条件
+                sql.append("TABLE_NAME LIKE '%").append(keyword).append("%' ");
+                
+                // 添加catalog过滤条件
+//                if (StringUtils.isNotBlank(catalogFilter)) {
+//                    sql.append("AND TABLE_CAT = '").append(catalogFilter).append("' ");
+//                }
+//                
+//                // 添加database过滤条件
+//                if (StringUtils.isNotBlank(databaseFilter)) {
+//                    sql.append("AND TABLE_SCHEM = '").append(databaseFilter).append("' ");
+//                }
+                
+                // 限制结果数量
+                sql.append("LIMIT 100");
+                break;
+                
+            case MYSQL:
+                sql.append("SELECT '' AS TABLE_CAT, TABLE_SCHEMA AS TABLE_SCHEM, TABLE_NAME, TABLE_TYPE, TABLE_COMMENT AS REMARKS ")
+                   .append("FROM INFORMATION_SCHEMA.TABLES WHERE ");
+                
+                // 添加表名搜索条件
+                sql.append("TABLE_NAME LIKE '%").append(keyword).append("%' ");
+                
+                // 添加database过滤条件
+//                if (StringUtils.isNotBlank(databaseFilter)) {
+//                    sql.append("AND TABLE_SCHEMA = '").append(databaseFilter).append("' ");
+//                }
+                
+                // 限制结果数量
+                sql.append("LIMIT 100");
+                break;
+                
+            default:
+                throw new RuntimeException("不支持的数据库类型: " + dbType);
+        }
+        
+        return sql.toString();
+    }
+    
+    /**
+     * 从搜索结果构建树形结构
+     */
+    private List<TreeNode> buildTreeStructureFromSearchResults(List<TreeNode> searchResults) {
+        // 按catalog分组
+        Map<String, List<TreeNode>> catalogMap = new HashMap<>();
+        
+        // 将搜索结果按catalog分组
+        for (TreeNode node : searchResults) {
+            String catalog = node.getCatalog();
+            if (!catalogMap.containsKey(catalog)) {
+                catalogMap.put(catalog, new ArrayList<>());
+            }
+            catalogMap.get(catalog).add(node);
+        }
+        
+        // 构建树形结构
+        List<TreeNode> treeStructure = new ArrayList<>();
+        
+        // 遍历每个catalog
+        for (Map.Entry<String, List<TreeNode>> entry : catalogMap.entrySet()) {
+            String catalogName = entry.getKey();
+            List<TreeNode> catalogTables = entry.getValue();
+            
+            // 创建catalog节点
+            TreeNode catalogNode = TreeNode.createCatalogNode(catalogName, "External");
+            
+            // 按database分组
+            Map<String, List<TreeNode>> databaseMap = new HashMap<>();
+            for (TreeNode tableNode : catalogTables) {
+                String database = tableNode.getDatabase();
+                if (!databaseMap.containsKey(database)) {
+                    databaseMap.put(database, new ArrayList<>());
+                }
+                databaseMap.get(database).add(tableNode);
+            }
+            
+            // 创建database节点
+            List<TreeNode> databaseNodes = new ArrayList<>();
+            for (Map.Entry<String, List<TreeNode>> dbEntry : databaseMap.entrySet()) {
+                String databaseName = dbEntry.getKey();
+                List<TreeNode> databaseTables = dbEntry.getValue();
+                
+                // 创建database节点
+                TreeNode databaseNode = new TreeNode();
+                databaseNode.setId(catalogName + "." + databaseName);
+                databaseNode.setLabel(databaseName);
+                databaseNode.setType("database");
+                databaseNode.setCatalog(catalogName);
+                
+                // 创建表分类节点
+                TreeNode tablesCategory = new TreeNode();
+                tablesCategory.setId(catalogName + "." + databaseName + ".tables");
+                tablesCategory.setLabel("表");
+                tablesCategory.setType("category");
+                tablesCategory.setCatalog(catalogName);
+                tablesCategory.setDatabase(databaseName);
+                
+                // 创建视图分类节点
+                TreeNode viewsCategory = new TreeNode();
+                viewsCategory.setId(catalogName + "." + databaseName + ".views");
+                viewsCategory.setLabel("视图");
+                viewsCategory.setType("category");
+                viewsCategory.setCatalog(catalogName);
+                viewsCategory.setDatabase(databaseName);
+                
+                // 分类表和视图
+                List<TreeNode> tables = new ArrayList<>();
+                List<TreeNode> views = new ArrayList<>();
+                for (TreeNode node : databaseTables) {
+                    if ("table".equals(node.getType())) {
+                        tables.add(node);
+                    } else if ("view".equals(node.getType())) {
+                        views.add(node);
+                    }
+                }
+                
+                // 设置子节点
+                if (!tables.isEmpty()) {
+                    tablesCategory.setChildren(tables);
+                    tablesCategory.setIsLeaf(false);
+                }
+                
+                if (!views.isEmpty()) {
+                    viewsCategory.setChildren(views);
+                    viewsCategory.setIsLeaf(false);
+                }
+                
+                // 将分类节点添加到database节点
+                List<TreeNode> categories = new ArrayList<>();
+                if (!tables.isEmpty()) {
+                    categories.add(tablesCategory);
+                }
+                if (!views.isEmpty()) {
+                    categories.add(viewsCategory);
+                }
+                
+                databaseNode.setChildren(categories);
+                databaseNode.setIsLeaf(false);
+                databaseNodes.add(databaseNode);
+            }
+            
+            // 设置catalog节点的子节点
+            catalogNode.setChildren(databaseNodes);
+            catalogNode.setIsLeaf(false);
+            treeStructure.add(catalogNode);
+        }
+        
+        return treeStructure;
+    }
 } 

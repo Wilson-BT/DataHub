@@ -14,9 +14,9 @@ export const themeSettings: App.Theme.ThemeSetting = {
   isInfoFollowPrimary: true,
   resetCacheStrategy: 'close',
   layout: {
-    mode: 'vertical',
+    mode: 'horizontal-mix',  // 设置默认布局模式：vertical, horizontal, vertical-mix, horizontal-mix
     scrollMode: 'content',
-    reverseHorizontalMix: false
+    reverseHorizontalMix: true
   },
   page: {
     animate: true,
@@ -33,7 +33,7 @@ export const themeSettings: App.Theme.ThemeSetting = {
     }
   },
   tab: {
-    visible: true,
+    visible: false,
     cache: true,
     height: 44,
     mode: 'chrome'
@@ -55,7 +55,7 @@ export const themeSettings: App.Theme.ThemeSetting = {
   },
   watermark: {
     visible: false,
-    text: 'SoybeanAdmin'
+    text: 'DataHub'
   },
   tokens: {
     light: {

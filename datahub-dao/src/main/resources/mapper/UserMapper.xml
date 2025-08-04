@@ -14,90 +14,109 @@
         ${alias}.create_time,
         ${alias}.update_time
     </sql>
-<!--    <select id="queryUserByToken" resultType="com.dpline.dao.entity.User">-->
-<!--        select-->
-<!--        <include refid="baseSql">-->
-<!--            <property name="alias" value="u"/>-->
-<!--        </include>-->
-<!--        from dt_user u, dt_access_token t-->
-<!--        where u.id = t.user_id-->
-<!--          and token = #{token}-->
-<!--          and t.expire_time > #{now}-->
-<!--    </select>-->
+    <sql id="column_no_password">
+        ${alias}.id,
+        ${alias}.user_name,
+        ${alias}.user_code,
+        ${alias}.role_id,
+        ${alias}.email,
+        ${alias}.phone,
+        ${alias}.state,
+        ${alias}.create_time,
+        ${alias}.update_time
+    </sql>
+    <update id="updatePassWordById">
+        update dt_user set password = #{password} where id = #{userId}
+    </update>
+    <update id="disabledUser">
+        update dt_user set state = 1 where id in
+        <foreach item="item" collection="idList" separator="," close=")" open="(" index="index">
+            #{item}
+        </foreach>
+    </update>
     <select id="queryUserByNameAndPassword" resultType="com.dpline.dao.entity.User">
         select
         <include refid="baseSql">
             <property name="alias" value="u"/>
         </include>
         from dt_user u
-        where u.user_name=#{userName}
-          and u.password=#{password}
-          and u.state=0
+        where user_name=#{userName}
+          and password=#{password}
+          and state=0
     </select>
     <select id="queryUserByName" resultType="com.dpline.dao.entity.User">
         select
-        <include refid="baseSql">
+        <include refid="column_no_password">
             <property name="alias" value="u"/>
         </include>
         from dt_user u
-        where u.user_name = #{userName}
+        where u.user_name = #{userName} and state=0
     </select>
     <select id="queryUserByIdAndToken" resultType="com.dpline.dao.entity.User">
         select <include refid="baseSql">
             <property name="alias" value="u"/>
         </include>
+            ,dr.role_type
             from dt_user u
-        join dt_access_token dat on u.id = dat.user_id
+        join dt_access_token dat
+        on u.id = dat.user_id
           and dat.token = #{token}
           and u.id = #{id}
+        join dt_role dr on dr.id = u.role_id
+        where u.state=0
     </select>
     <select id="listUsers" resultType="com.dpline.dao.entity.User">
         select
-        <include refid="baseSql"><property name="alias" value="u"/></include>
+        <include refid="column_no_password"><property name="alias" value="u"/></include>
             ,dr.role_name
             from dt_user u
-        left join dt_role dr on u.role_id = dr.id
+        left join dt_role dr on u.role_id = dr.id and u.state=0
         <if test="userName != null and userName != ''">
             where u.user_name like concat('%',#{userName},'%')
         </if>
     </select>
     <select id="selectByUserCode" resultType="com.dpline.dao.entity.User">
-        select * from dt_user u where u.user_code = #{userCode}
+        select * from dt_user u where u.user_code = #{userCode} and u.state=0
     </select>
     <select id="selectByUserId" resultType="com.dpline.dao.entity.User">
-        select <include refid="baseSql"><property name="alias" value="u"/></include>
+        select <include refid="column_no_password"><property name="alias" value="u"/></include>
             ,dr.role_name
+            ,dr.role_type
         from dt_user u
         left join dt_role dr on u.role_id = dr.id
-        where u.id = #{userId}
+        where u.id = #{userId} and u.state=0
     </select>
     <select id="selectByUserName" resultType="com.dpline.dao.entity.User">
         select
-            <include refid="baseSql"><property name="alias" value="u"/></include>
+            <include refid="column_no_password"><property name="alias" value="u"/></include>
         from dt_user u
-        where 1=1
+        where 1=1 and u.state=0
         <if test="userCode != null and userCode != ''">
           and u.user_code like concat(#{userCode},'%')
         </if>
     </select>
     <select id="queryAuthedUserByDataSourceId" resultType="com.dpline.dao.entity.User">
         select
-            <include refid="baseSql"><property name="alias" value="u"/></include>
+            <include refid="column_no_password"><property name="alias" value="u"/></include>
         from dt_user u
-        where id in ( select user_id from dt_datasource_user_relation where #{dataSourceId})
+        where (
+            id in ( select user_id from dt_datasource_user_relation where datasource_id =#{dataSourceId})
         or role_id = 1
+        ) and u.state = 0
+
     </select>
     <select id="queryUnAuthedUserByDataSourceId" resultType="com.dpline.dao.entity.User">
         select
-        <include refid="baseSql"><property name="alias" value="u"/></include>
+        <include refid="column_no_password"><property name="alias" value="u"/></include>
         from dt_user u
-        where id not in ( select user_id from dt_datasource_user_relation where #{dataSourceId}) and role_id != 1
+        where id not in ( select user_id from dt_datasource_user_relation where datasource_id=#{dataSourceId}) and role_id != 1v and u.state = 0
     </select>
     <select id="querySuperUsers" resultType="com.dpline.dao.entity.User">
         select
-        <include refid="baseSql"><property name="alias" value="u"/></include>
+        <include refid="column_no_password"><property name="alias" value="u"/></include>
         from dt_user u
-        where u.role_id = #{roleId, jdbcType=BIGINT}
+        join dt_role dr on u.role_id = dr.id
+        where dr.role_type = 0 and u.state = 0
     </select>
 
 </mapper>

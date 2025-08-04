@@ -12,7 +12,8 @@ target/
 *.iws
 *.iml
 *.ipr
-
+.codebuddy
+.cursorrules
 ### Eclipse ###
 .apt_generated
 .classpath

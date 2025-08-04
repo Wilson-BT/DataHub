@@ -10,6 +10,8 @@
     <option name="originalFiles">
       <list>
         <option value="$PROJECT_DIR$/pom.xml" />
+        <option value="$PROJECT_DIR$/datahub-web/pom.xml" />
+        <option value="$PROJECT_DIR$/datahub-datasource/datahub-datasource-starrocks/pom.xml" />
       </list>
     </option>
   </component>

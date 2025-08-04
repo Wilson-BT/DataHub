@@ -4,17 +4,17 @@
   "version": "1.3.12",
   "description": "A fresh and elegant admin template, based on Vue3、Vite6、TypeScript、ElementPlus and UnoCSS. 一个基于Vue3、Vite6、TypeScript、ElementPlus and UnoCSS的清新优雅的中后台模版。",
   "author": {
-    "name": "Soybean",
-    "email": "soybeanjs@outlook.com",
-    "url": "https://github.com/soybeanjs"
+    "name": "DataHub",
+    "email": "wilsonchunshun@gmail.com",
+    "url": "https://github.com/wilsonchunshun"
   },
   "license": "MIT",
-  "homepage": "https://github.com/soybeanjs/soybean-admin",
+  "homepage": "https://github.com/wilsonchunshun/datahub",
   "repository": {
-    "url": "https://github.com/soybeanjs/soybean-admin.git"
+    "url": "https://github.com/wilsonchunshun/datahub.git"
   },
   "bugs": {
-    "url": "https://github.com/soybeanjs/soybean-admin/issues"
+    "url": "https://github.com/wilsonchunshun/datahub/issues"
   },
   "keywords": [
     "Vue3 admin ",
@@ -35,11 +35,11 @@
     "cleanup": "sa cleanup",
     "commit": "sa git-commit",
     "commit:zh": "sa git-commit -l=zh-cn",
-    "dev": "vite --mode test",
+    "dev": "vite --mode development",
     "dev:prod": "vite --mode prod",
     "gen-route": "sa gen-route",
     "lint": "eslint . --fix",
-    "postbuild": "sa print-soybean",
+    "postbuild": "sa print-datahub",
     "prepare": "simple-git-hooks",
     "preview": "vite preview",
     "release": "sa release",
@@ -51,7 +51,12 @@
     "@antv/g2": "5.2.11",
     "@antv/g6": "5.0.44",
     "@better-scroll/core": "2.5.1",
+    "@codemirror/commands": "^6.8.1",
+    "@codemirror/lang-sql": "^6.9.0",
+    "@codemirror/language": "^6.11.2",
+    "@codemirror/view": "^6.38.1",
     "@iconify/vue": "4.3.0",
+    "@lezer/highlight": "^1.2.1",
     "@sa/alova": "workspace:*",
     "@sa/axios": "workspace:*",
     "@sa/color": "workspace:*",
@@ -73,16 +78,19 @@
     "echarts": "5.6.0",
     "element-plus": "^2.9.5",
     "jsbarcode": "3.11.6",
+    "jsencrypt": "^3.3.2",
     "json5": "2.2.3",
     "nprogress": "0.2.0",
     "pinia": "3.0.1",
     "pinyin-pro": "3.26.0",
     "print-js": "1.6.0",
+    "sql-formatter": "^15.6.6",
     "swiper": "11.2.5",
     "tailwind-merge": "3.0.2",
     "typeit": "8.8.7",
     "vditor": "3.10.9",
     "vue": "3.5.13",
+    "vue-codemirror": "^6.1.1",
     "vue-draggable-plus": "0.6.0",
     "vue-i18n": "11.1.1",
     "vue-pdf-embed": "2.1.2",
@@ -135,5 +143,5 @@
   "lint-staged": {
     "*": "eslint --fix"
   },
-  "website": "https://elp.soybeanjs.cn"
+  "website": "https://datahub.local"
 }

@@ -1,104 +1,44 @@
-when cs_buyer_remark like  '%花花酱%' then '花花酱'
-when cs_buyer_remark like  '%结巴%' then '结巴'
-when cs_buyer_remark like  '%潼潼%' then '潼潼'
-when cs_buyer_remark like  '%minnie%' then 'minnie'
-when cs_buyer_remark like  '%鸡哥%' then '鸡哥'
-when cs_buyer_remark like  '%小刘%' then '小刘'
-when cs_buyer_remark like  '%十月%' then '十月'
-when cs_buyer_remark like  '%肥鹅%' then '肥鹅'
-when cs_buyer_remark like  '%网吧蒜%' then '网吧蒜'
-when cs_buyer_remark like  '%潘潘%' then '潘潘'
-when cs_buyer_remark like  '%唐爆爆%' then '唐爆爆'
-when cs_buyer_remark like  '%牛奶%' then '牛奶'
-when cs_buyer_remark like  '%嘎嘎%' then '嘎嘎'
-when cs_buyer_remark like  '%晚睡%' then '晚睡'
-when cs_buyer_remark like  '%满屋子%' then '满屋子'
-when cs_buyer_remark like  '%gg%' then 'gg'
-when cs_buyer_remark like  '%孟软蛋%' then '孟软蛋'
-when cs_buyer_remark like  '%商侃%' then '商侃'
-when cs_buyer_remark like  '%李维斯%' then '李维斯'
-when cs_buyer_remark like  '%朝子%' then '朝子'
-when cs_buyer_remark like  '%茶糖瓜%' then '茶糖瓜'
-when cs_buyer_remark like  '%小兔%' then '小兔'
-when cs_buyer_remark like  '%麻辣烫%' then '麻辣烫'
-when cs_buyer_remark like  '%花卷%' then '花卷'
-when cs_buyer_remark like  '%芋圆%' then '芋圆'
-when cs_buyer_remark like  '%大妖妖%' then '大妖妖'
-when cs_buyer_remark like  '%芋圆花花%' then '芋圆花花'
-when cs_buyer_remark like  '%小贾%' then '小贾'
-when cs_buyer_remark like  '%翘翘%' then '翘翘'
-when cs_buyer_remark like  '%加加%' then '加加'
-when cs_buyer_remark like  '%袋袋团%' then '袋袋团'
-when cs_buyer_remark like  '%捞捞%' then '捞捞'
-when cs_buyer_remark like  '%发光%' then '发光'
-when cs_buyer_remark like  '%麻辣鸡%' then '麻辣鸡'
-when cs_buyer_remark like  '%睡睡%' then '睡睡'
-when cs_buyer_remark like  '%思思%' then '思思'
-when cs_buyer_remark like  '%芒果%' then '芒果'
-when cs_buyer_remark like  '%一朵%' then '一朵'
-when cs_buyer_remark like  '%敏敏%' then '敏敏'
-when cs_buyer_remark like  '%小尼%' then '小尼'
-when cs_buyer_remark like  '%番茄%' then '番茄'
-when cs_buyer_remark like  '%屁屁%' then '屁屁'
-when cs_buyer_remark like  '%菜刀%' then '菜刀'
-when cs_buyer_remark like  '%线条%' then '线条'
-when cs_buyer_remark like  '%大黄%' then '大黄'
-when cs_buyer_remark like  '%苹果阿姨%' then '苹果阿姨'
-when cs_buyer_remark like  '%布布%' then '布布'
-when cs_buyer_remark like  '%夏夏%' then '夏夏'
-when cs_buyer_remark like  '%小猫桃子%' then '小猫桃子'
-when cs_buyer_remark like  '%糯酱%' then '糯酱'
-when cs_buyer_remark like  '%卷毛%' then '卷毛'
-when cs_buyer_remark like  '%晴天%' then '晴天'
-when cs_buyer_remark like  '%机器人%' then '机器人'
-when cs_buyer_remark like  '%foxy%' then 'foxy'
-when cs_buyer_remark like  '%纯棉往事%' then '纯棉往事'
-when cs_buyer_remark like  '%虎掰掰%' then '虎掰掰'
-when cs_buyer_remark like  '%树树%' then '树树'
-when cs_buyer_remark like  '%机器人家%' then '机器人家'
-when cs_buyer_remark like  '%暴瘦%' then '暴瘦'
-when cs_buyer_remark like  '%蒜头%' then '蒜头'
-when cs_buyer_remark like  '%小熊%' then '小熊'
-when cs_buyer_remark like  '%舅舅%' then '舅舅'
-when cs_buyer_remark like  '%钟书润%' then '钟书润'
-when cs_buyer_remark like  '%吼吼%' then '吼吼'
-when cs_buyer_remark like  '%维斯的朋友%' then '维斯的朋友'
-when cs_buyer_remark like  '%卓卓%' then '卓卓'
-when cs_buyer_remark like  '%文秋%' then '文秋'
-when cs_buyer_remark like  '%柔柔%' then '柔柔'
-when cs_buyer_remark like  '%滚滚团%' then '滚滚团'
-when cs_buyer_remark like  '%TAKO酱%' then 'TAKO酱'
-when cs_buyer_remark like  '%全智仙%' then '全智仙'
-when cs_buyer_remark like  '%狗狗%' then '狗狗'
-when cs_buyer_remark like  '%土土%' then '土土'
-when cs_buyer_remark like  '%我要美白%' then '我要美白'
-when cs_buyer_remark like  '%海豚%' then '海豚'
-when cs_buyer_remark like  '%连大将军%' then '连大将军'
-when cs_buyer_remark like  '%样样包包%' then '样样包包'
-when cs_buyer_remark like  '%短腿%' then '短腿'
-when cs_buyer_remark like  '%多美妈团%' then '多美妈团'
-when cs_buyer_remark like  '%秀子%' then '秀子'
-when cs_buyer_remark like  '%小羊%' then '小羊'
-when cs_buyer_remark like  '%打劫团%' then '打劫团'
-when cs_buyer_remark like  '%草哥%' then '草哥'
-when cs_buyer_remark like  '%进击团%' then '进击团'
-when cs_buyer_remark like  '%发发%' then '发发'
-when cs_buyer_remark like  '%二宝爸%' then '二宝爸'
-when cs_buyer_remark like  '%八芥美妆%' then '八芥美妆'
-when cs_buyer_remark like  '%大虞%' then '大虞'
-when cs_buyer_remark like  '%十亿%' then '十亿'
-when cs_buyer_remark like  '%小白%' then '小白'
-when cs_buyer_remark like  '%丁丁%' then '丁丁'
-when cs_buyer_remark like  '%梨花%' then '梨花'
-when cs_buyer_remark like  '%蛋蛋%' then '蛋蛋'
-when cs_buyer_remark like  '%凯迪%' then '凯迪'
-when cs_buyer_remark like  '%刘刘%' then '刘刘'
-when cs_buyer_remark like  '%猫总%' then '猫总'
-when cs_buyer_remark like  '%莓辣%' then '莓辣'
-when cs_buyer_remark like  '%蒙查查%' then '蒙查查'
-when cs_buyer_remark like  '%咸菜%' then '咸菜'
-when cs_buyer_remark like  '%十二朵%' then '十二朵'
-when cs_buyer_remark like  '%种草的喵%' then '种草的喵'
-when cs_buyer_remark like  '%MAMA说%' then 'MAMA说'
-when cs_buyer_remark like  '%慌慌%' then '慌慌'
-when cs_buyer_remark like  '%欧妹%' then '欧妹'
+[INFO] 2025-08-04 15:00:11.648 +0800 com.zaxxer.hikari.HikariDataSource:[350] - HikariPool-1 - Shutdown initiated...
+[INFO] 2025-08-04 15:00:11.660 +0800 com.zaxxer.hikari.HikariDataSource:[352] - HikariPool-1 - Shutdown completed.
+[INFO] 2025-08-04 15:00:19.506 +0800 com.dpline.api.DataHubServer:[55] - Starting DataHubServer using Java 1.8.0_402 on wangchunshun with PID 34408 (C:\Users\wangchunshun\Desktop\DataHub\datahub-api\target\classes started by wangchunshun in C:\Users\wangchunshun\Desktop\DataHub)
+[INFO] 2025-08-04 15:00:19.509 +0800 com.dpline.api.DataHubServer:[637] - The following 1 profile is active: "api"
+[INFO] 2025-08-04 15:00:20.566 +0800 org.springframework.boot.web.embedded.tomcat.TomcatWebServer:[108] - Tomcat initialized with port(s): 9091 (http)
+[INFO] 2025-08-04 15:00:20.572 +0800 org.apache.coyote.http11.Http11NioProtocol:[173] - Initializing ProtocolHandler ["http-nio-9091"]
+[INFO] 2025-08-04 15:00:20.573 +0800 org.apache.catalina.core.StandardService:[173] - Starting service [Tomcat]
+[INFO] 2025-08-04 15:00:20.574 +0800 org.apache.catalina.core.StandardEngine:[173] - Starting Servlet engine: [Apache Tomcat/9.0.79]
+[INFO] 2025-08-04 15:00:20.672 +0800 org.apache.catalina.core.ContainerBase.[Tomcat].[localhost].[/datahub]:[173] - Initializing Spring embedded WebApplicationContext
+[INFO] 2025-08-04 15:00:20.672 +0800 org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext:[292] - Root WebApplicationContext: initialization completed in 1114 ms
+[INFO] 2025-08-04 15:00:21.684 +0800 org.apache.coyote.http11.Http11NioProtocol:[173] - Starting ProtocolHandler ["http-nio-9091"]
+[INFO] 2025-08-04 15:00:21.701 +0800 org.springframework.boot.web.embedded.tomcat.TomcatWebServer:[220] - Tomcat started on port(s): 9091 (http) with context path '/datahub'
+[INFO] 2025-08-04 15:00:21.707 +0800 com.dpline.api.DataHubServer:[61] - Started DataHubServer in 2.676 seconds (JVM running for 3.385)
+[INFO] 2025-08-04 15:00:28.083 +0800 org.apache.catalina.core.ContainerBase.[Tomcat].[localhost].[/datahub]:[173] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+[INFO] 2025-08-04 15:00:28.083 +0800 org.springframework.web.servlet.DispatcherServlet:[525] - Initializing Servlet 'dispatcherServlet'
+[INFO] 2025-08-04 15:00:28.084 +0800 org.springframework.web.servlet.DispatcherServlet:[547] - Completed initialization in 1 ms
+[INFO] 2025-08-04 15:00:28.171 +0800 com.zaxxer.hikari.HikariDataSource:[110] - HikariPool-1 - Starting...
+[INFO] 2025-08-04 15:00:28.303 +0800 com.zaxxer.hikari.HikariDataSource:[123] - HikariPool-1 - Start completed.
+[INFO] 2025-08-04 15:00:28.717 +0800 com.dpline.api.interceptor.LoginHandlerInterceptor:[89] - Visit user info : UserId => 1, UserName => admin
+[INFO] 2025-08-04 15:00:42.924 +0800 com.dpline.api.interceptor.LoginHandlerInterceptor:[89] - Visit user info : UserId => 1, UserName => admin
+[INFO] 2025-08-04 15:01:17.665 +0800 com.dpline.api.interceptor.LoginHandlerInterceptor:[89] - Visit user info : UserId => 1, UserName => admin
+[INFO] 2025-08-04 15:01:18.033 +0800 com.dpline.api.interceptor.LoginHandlerInterceptor:[89] - Visit user info : UserId => 1, UserName => admin
+[INFO] 2025-08-04 15:01:19.015 +0800 com.dpline.api.interceptor.LoginHandlerInterceptor:[89] - Visit user info : UserId => 1, UserName => admin
+[INFO] 2025-08-04 15:01:23.559 +0800 com.dpline.api.interceptor.LoginHandlerInterceptor:[89] - Visit user info : UserId => 1, UserName => admin
+[INFO] 2025-08-04 15:01:23.806 +0800 com.dpline.api.interceptor.LoginHandlerInterceptor:[89] - Visit user info : UserId => 1, UserName => admin
+[INFO] 2025-08-04 15:01:25.905 +0800 com.dpline.api.interceptor.LoginHandlerInterceptor:[89] - Visit user info : UserId => 1, UserName => admin
+[INFO] 2025-08-04 15:01:26.306 +0800 com.dpline.api.interceptor.LoginHandlerInterceptor:[89] - Visit user info : UserId => 1, UserName => admin
+[INFO] 2025-08-04 15:01:28.602 +0800 com.dpline.api.interceptor.LoginHandlerInterceptor:[89] - Visit user info : UserId => 1, UserName => admin
+[INFO] 2025-08-04 15:01:29.546 +0800 com.dpline.api.interceptor.LoginHandlerInterceptor:[89] - Visit user info : UserId => 1, UserName => admin
+[INFO] 2025-08-04 15:01:32.341 +0800 com.dpline.api.interceptor.LoginHandlerInterceptor:[89] - Visit user info : UserId => 1, UserName => admin
+[INFO] 2025-08-04 15:01:32.656 +0800 com.dpline.api.interceptor.LoginHandlerInterceptor:[89] - Visit user info : UserId => 1, UserName => admin
+[INFO] 2025-08-04 15:23:46.303 +0800 com.zaxxer.hikari.HikariDataSource:[350] - HikariPool-1 - Shutdown initiated...
+[INFO] 2025-08-04 15:23:46.306 +0800 com.zaxxer.hikari.HikariDataSource:[352] - HikariPool-1 - Shutdown completed.
+[INFO] 2025-08-04 15:23:53.555 +0800 com.dpline.api.DataHubServer:[55] - Starting DataHubServer using Java 1.8.0_402 on wangchunshun with PID 32972 (C:\Users\wangchunshun\Desktop\DataHub\datahub-api\target\classes started by wangchunshun in C:\Users\wangchunshun\Desktop\DataHub)
+[INFO] 2025-08-04 15:23:53.561 +0800 com.dpline.api.DataHubServer:[637] - The following 1 profile is active: "api"
+[INFO] 2025-08-04 15:23:54.571 +0800 org.springframework.boot.web.embedded.tomcat.TomcatWebServer:[108] - Tomcat initialized with port(s): 9091 (http)
+[INFO] 2025-08-04 15:23:54.578 +0800 org.apache.coyote.http11.Http11NioProtocol:[173] - Initializing ProtocolHandler ["http-nio-9091"]
+[INFO] 2025-08-04 15:23:54.580 +0800 org.apache.catalina.core.StandardService:[173] - Starting service [Tomcat]
+[INFO] 2025-08-04 15:23:54.580 +0800 org.apache.catalina.core.StandardEngine:[173] - Starting Servlet engine: [Apache Tomcat/9.0.79]
+[INFO] 2025-08-04 15:23:54.674 +0800 org.apache.catalina.core.ContainerBase.[Tomcat].[localhost].[/datahub]:[173] - Initializing Spring embedded WebApplicationContext
+[INFO] 2025-08-04 15:23:54.674 +0800 org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext:[292] - Root WebApplicationContext: initialization completed in 1046 ms
+[INFO] 2025-08-04 15:23:55.693 +0800 org.apache.coyote.http11.Http11NioProtocol:[173] - Starting ProtocolHandler ["http-nio-9091"]
+[INFO] 2025-08-04 15:23:55.712 +0800 org.springframework.boot.web.embedded.tomcat.TomcatWebServer:[220] - Tomcat started on port(s): 9091 (http) with context path '/datahub'
+[INFO] 2025-08-04 15:23:55.719 +0800 com.dpline.api.DataHubServer:[61] - Started DataHubServer in 2.659 seconds (JVM running for 3.546)

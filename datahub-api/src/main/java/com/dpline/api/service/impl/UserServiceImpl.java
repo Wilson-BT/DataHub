@@ -4,9 +4,11 @@ import com.dpline.api.config.Result;
 import com.dpline.api.enums.StatusEnum;
 import com.dpline.api.interceptor.ContextUtils;
 import com.dpline.api.service.UserService;
+import com.dpline.api.utils.EncryptionUtils;
 import com.dpline.api.utils.JWTUtils;
 import com.dpline.api.utils.PageRows;
 import com.dpline.api.utils.ServiceUtil;
+import com.dpline.common.enums.State;
 import com.dpline.common.utils.Asserts;
 import com.dpline.common.utils.ExceptionUtil;
 import com.dpline.dao.entity.AccessToken;
@@ -21,9 +23,12 @@ import org.springframework.stereotype.Service;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
+
+import static net.sf.jsqlparser.util.validation.metadata.NamedObject.user;
 
 @Service
 public class UserServiceImpl implements UserService {
@@ -52,7 +57,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public User queryUserById(Long id) {
-        return userMapper.selectById(id);
+        return userMapper.selectByUserId(id);
     }
 
     @Override
@@ -115,7 +120,7 @@ public class UserServiceImpl implements UserService {
             originUser.setRoleId(user.getRoleId());
         }
         if(Asserts.isNotNull(user.getPassword())){
-            originUser.setPassword(user.getPassword());
+            originUser.setPassword(EncryptionUtils.getMd5(user.getPassword()));
         }
         userMapper.updateById(originUser);
         return Result.success(StatusEnum.SUCCESS);
@@ -128,8 +133,8 @@ public class UserServiceImpl implements UserService {
         if (idList.isEmpty()){
             Result.error(StatusEnum.ROLE_NOT_EXIST);
         }
-        // delete role
-        userMapper.deleteBatchIds(idList);
+        // delete role,将 user 的状态设置为1
+        userMapper.disabledUser(idList);
         // delete all relation
         return Result.success(StatusEnum.SUCCESS);
     }
@@ -140,7 +145,16 @@ public class UserServiceImpl implements UserService {
         if (Asserts.isNotNull(userMapper.selectByUserCode(user.getUserCode()))){
             return Result.error(StatusEnum.USER_ALREADY_EXIST);
         }
-        return Result.success(userMapper.insert(user));
+        // 该用set
+        User newUser = new User();
+        newUser.setUserName(user.getUserName());
+        newUser.setUserCode(user.getUserCode());
+        newUser.setPassword(EncryptionUtils.getMd5(user.getPassword()));
+        newUser.setEmail(user.getEmail());
+        newUser.setState(State.TRUE);
+        newUser.setRoleId(user.getRoleId());
+        newUser.setPhone(user.getPhone());
+        return Result.success(userMapper.insert(newUser));
     }
 
     @Override
@@ -163,7 +177,7 @@ public class UserServiceImpl implements UserService {
      */
     @Override
     public User queryUserByNameAndPassword(String userName, String password) {
-        return userMapper.queryUserByNameAndPassword(userName, password);
+        return userMapper.queryUserByNameAndPassword(userName, EncryptionUtils.getMd5(password));
     }
 
     @Override
@@ -175,5 +189,29 @@ public class UserServiceImpl implements UserService {
     public Result<Object> getSimpleUserList(String userName) {
         List<User> users = userMapper.listUsers(userName);
         return Result.success(users);
+    }
+
+    @Override
+    public Result<Object> updatePassword(String oldPassword, String newPassword) {
+        // 首先验证旧密码
+        String oldMd5 = EncryptionUtils.getMd5(oldPassword);
+        String newMd5 = EncryptionUtils.getMd5(newPassword);
+        Boolean pass = ContextUtils.getUser().map(user -> {
+            return oldMd5.equals(newMd5);
+        }).orElse(false);
+        if (!pass){
+            return Result.error(StatusEnum.USER_PASSWORD_ERROR);
+        }
+        //获取当前用户所有信息
+        try {
+            userMapper.updatePassWordById(ContextUtils.getUserId(), newMd5);
+            ContextUtils.getUser().ifPresent(user -> {
+                user.setPassword(newMd5);
+            });
+            return Result.success(StatusEnum.SUCCESS);
+        } catch (Exception e){
+            log.error(ExceptionUtil.stacktraceToString(e));
+            return Result.error(StatusEnum.UPDATE_EXCEPTION);
+        }
     }
 }

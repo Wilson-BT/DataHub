@@ -37,7 +37,7 @@
         </dependency>
         <dependency>
             <groupId>com.dpline</groupId>
-            <artifactId>datahub-web</artifactId>
+            <artifactId>datahub-ui</artifactId>
         </dependency>
     </dependencies>
 

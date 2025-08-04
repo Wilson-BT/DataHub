@@ -11,4 +11,5 @@ public interface AccessService {
     Result<Object> grantModuleAccess(RoleAccess roleAccess);
 
 
+    Result<Object> getAccessListByRoleId(Long roleId);
 }

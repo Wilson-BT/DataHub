@@ -53,7 +53,7 @@
             )
         </if>
         <if test="type != null and type != ''">
-            and type like concat('%',#{type},'%')
+            and type=#{type}
         </if>
     </select>
 

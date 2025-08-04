@@ -182,8 +182,9 @@ public class DataSourceServiceImpl implements DataSourceService {
         if (idList.isEmpty()){
             Result.error(StatusEnum.DATASOURCE_NOT_EXIST);
         }
-        // delete role
+        // delete datasource
         dataSourceMapper.deleteBatchIds(idList);
+        dataSourceUserRelationMapper.deleteByBatchDataSourceIds(idList);
         // delete all relation
         return Result.success(StatusEnum.SUCCESS);
     }

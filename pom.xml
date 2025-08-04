@@ -13,7 +13,7 @@
         <module>datahub-api</module>
         <module>datahub-dao</module>
         <module>datahub-datasource</module>
-        <module>datahub-web</module>
+        <module>datahub-ui</module>
         <module>datahub-dist</module>
     </modules>
 
@@ -94,7 +94,7 @@
             <!-- datahub-datasource是pom类型的父模块，不应该作为jar依赖引入 -->
             <dependency>
                 <groupId>com.dpline</groupId>
-                <artifactId>datahub-web</artifactId>
+                <artifactId>datahub-ui</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <!-- swagger2 -->

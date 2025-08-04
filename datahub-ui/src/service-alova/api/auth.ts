@@ -12,7 +12,7 @@ export function fetchLogin(userName: string, password: string) {
 
 /** Get user info */
 export function fetchGetUserInfo() {
-  return alova.Get<Api.Auth.UserInfo>('/auth/getUserInfo');
+  return alova.Get<Api.Auth.UserInfo>('/user/info');
 }
 
 /** Send captcha to target phone */
@@ -25,22 +25,7 @@ export function verifyCaptcha(phone: string, code: string) {
   return alova.Post<null>('/auth/verifyCaptcha', { phone, code });
 }
 
-/**
- * Refresh token
- *
- * @param refreshToken Refresh token
- */
-export function fetchRefreshToken(refreshToken: string) {
-  return alova.Post<Api.Auth.LoginToken>(
-    '/auth/refreshToken',
-    { refreshToken },
-    {
-      meta: {
-        authRole: 'refreshToken'
-      }
-    }
-  );
-}
+
 
 /**
  * return custom backend error

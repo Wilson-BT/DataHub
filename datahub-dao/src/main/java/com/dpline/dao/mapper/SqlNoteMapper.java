@@ -1,6 +1,7 @@
 package com.dpline.dao.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.dpline.dao.Dto.SqlNoteDto;
 import com.dpline.dao.entity.SqlNote;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -19,18 +20,10 @@ public interface SqlNoteMapper extends BaseMapper<SqlNote> {
      * @param userId 用户ID
      * @return 笔记列表
      */
-    List<SqlNote> selectByUserId(@Param("userId") Long userId);
+    List<SqlNote> selectByUserId(@Param("dataSourceId")Long dataSourceId, @Param("userId") Long userId);
 
     SqlNote selectByTabId(@Param("tabId") String tabId);
-    
-    /**
-     * 根据ID查询笔记
-     *
-     * @param id 笔记ID
-     * @return 笔记对象
-     */
-    SqlNote selectById(@Param("id") Long id);
-    
+
     /**
      * 插入笔记
      *
@@ -40,18 +33,17 @@ public interface SqlNoteMapper extends BaseMapper<SqlNote> {
     int insert(SqlNote sqlNote);
     
     /**
-     * 更新笔记
-     *
-     * @param sqlNote 笔记对象
-     * @return 影响的行数
-     */
-    int updateById(SqlNote sqlNote);
-    
-    /**
      * 删除笔记
      *
-     * @param id 笔记ID
+     * @param tabId 笔记ID
      * @return 影响的行数
      */
-    int deleteById(@Param("id") Long id);
-} 
+    int deleteByTabId(@Param("tabId") String tabId);
+
+    SqlNote getLastSqlNote(@Param("dataSourceId") Long dataSourceId,
+                              @Param("userId") Long userId);
+
+    List<SqlNote> selectByTabIdAndDataSource(@Param("tabIds") List<String> tabId,
+                                    @Param("dataSourceId") Long dataSourceId,
+                                    @Param("userId") Long userId);
+}

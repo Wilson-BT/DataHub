@@ -2,10 +2,11 @@ package com.dpline.api.service.impl;
 
 import com.dpline.api.config.Result;
 import com.dpline.api.enums.StatusEnum;
-import com.dpline.api.request.SaveSqlNoteRequest;
+import com.dpline.api.interceptor.ContextUtils;
 import com.dpline.api.service.SqlNoteService;
 import com.dpline.common.utils.Asserts;
 import com.dpline.dao.Dto.SqlNoteDto;
+import com.dpline.dao.Dto.TabIdDatasourceDto;
 import com.dpline.dao.entity.SqlNote;
 import com.dpline.dao.mapper.SqlNoteMapper;
 import org.slf4j.Logger;
@@ -15,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -29,48 +31,7 @@ public class SqlNoteServiceImpl implements SqlNoteService {
     @Autowired
     private SqlNoteMapper sqlNoteMapper;
     
-    @Override
-    @Transactional
-    public Result<Long> saveSqlNote(Long userId, SaveSqlNoteRequest request) {
-        try {
-            if (Asserts.isNull(userId)) {
-                return Result.error(StatusEnum.USER_NOT_EXIST);
-            }
-            
-            SqlNote sqlNote;
-            
-            if (request.getTabId() != null) {
-                // 更新笔记
-                sqlNote = sqlNoteMapper.selectByTabId(request.getTabId());
-                if (sqlNote == null) {
-                    return Result.error(StatusEnum.SQL_NOTE_NOT_EXIST);
-                }
-                
-                // 更新字段
-                sqlNote.setNoteName(request.getNoteName());
-                sqlNote.setSqlContent(request.getSqlContent());
-                sqlNote.setLimitNum(request.getLimitNum());
-                
-                sqlNoteMapper.updateById(sqlNote);
-            } else {
-                // 创建新笔记
-                sqlNote = new SqlNote();
-                sqlNote.setUserId(userId);
-                sqlNote.setTabId(request.getTabId());
-                sqlNote.setNoteName(request.getNoteName());
-                sqlNote.setSqlContent(request.getSqlContent());
-                sqlNote.setLimitNum(request.getLimitNum());
-                
-                sqlNoteMapper.insert(sqlNote);
-            }
-            
-            return Result.success(sqlNote.getId());
-        } catch (Exception e) {
-            logger.error("保存SQL笔记失败", e);
-            return Result.error(StatusEnum.INSERT_EXCEPTION);
-        }
-    }
-    
+
     @Override
     public Result<SqlNoteDto> getSqlNote(String tabId) {
         try {
@@ -92,37 +53,66 @@ public class SqlNoteServiceImpl implements SqlNoteService {
             return Result.error(StatusEnum.SELECT_EXCEPTION);
         }
     }
-    
+
     @Override
-    public Result<List<SqlNoteDto>> listUserSqlNotes(Long userId) {
+    public Result<List<SqlNoteDto>> listUserSqlNotes(Long dataSourceId, Long userId) {
         try {
             if (Asserts.isNull(userId)) {
                 return Result.error(StatusEnum.USER_NOT_EXIST);
             }
-            
-            List<SqlNote> sqlNotes = sqlNoteMapper.selectByUserId(userId);
+            if (Asserts.isNull(dataSourceId)) {
+                return Result.error(StatusEnum.DATASOURCE_NOT_EXIST);
+            }
+            List<SqlNote> sqlNotes = sqlNoteMapper.selectByUserId(dataSourceId, userId);
             List<SqlNoteDto> dtoList = sqlNotes.stream().map(note -> {
                 SqlNoteDto dto = new SqlNoteDto();
                 BeanUtils.copyProperties(note, dto);
                 return dto;
             }).collect(Collectors.toList());
-            
             return Result.success(dtoList);
         } catch (Exception e) {
             logger.error("获取用户SQL笔记列表失败", e);
             return Result.error(StatusEnum.SELECT_EXCEPTION);
         }
     }
-    
+
+//    @Override
+//    public Result<Boolean> deleteSqlNote(Long tabId) {
+//
+//
+//        return null;
+//    }
+
+//    @Override
+//    public Result<List<SqlNoteDto>> listUserSqlNotes(Long userId) {
+//        try {
+//            if (Asserts.isNull(userId)) {
+//                return Result.error(StatusEnum.USER_NOT_EXIST);
+//            }
+//
+//            List<SqlNote> sqlNotes = sqlNoteMapper.selectByUserId(userId);
+//            List<SqlNoteDto> dtoList = sqlNotes.stream().map(note -> {
+//                SqlNoteDto dto = new SqlNoteDto();
+//                BeanUtils.copyProperties(note, dto);
+//                return dto;
+//            }).collect(Collectors.toList());
+//
+//            return Result.success(dtoList);
+//        } catch (Exception e) {
+//            logger.error("获取用户SQL笔记列表失败", e);
+//            return Result.error(StatusEnum.SELECT_EXCEPTION);
+//        }
+//    }
+
     @Override
     @Transactional
-    public Result<Boolean> deleteSqlNote(String noteId) {
+    public Result<Boolean> deleteSqlNote(Long noteId) {
         try {
             if (Asserts.isNull(noteId)) {
                 return Result.error(StatusEnum.PARAM_ERROR);
             }
-            
-            SqlNote sqlNote = sqlNoteMapper.selectByTabId(noteId);
+
+            SqlNote sqlNote = sqlNoteMapper.selectById(noteId);
             if (sqlNote == null) {
                 return Result.error(StatusEnum.SQL_NOTE_NOT_EXIST);
             }
@@ -133,5 +123,44 @@ public class SqlNoteServiceImpl implements SqlNoteService {
             logger.error("删除SQL笔记失败", e);
             return Result.error(StatusEnum.DELETE_EXCEPTION);
         }
+    }
+
+    @Override
+    @Transactional
+    public Result<Object> saveNotes(SqlNoteDto sqlNoteDto) {
+        try {
+            // 先根据sqlNoteDto的tabId查询是否已经存在，存在的话，就用update，不存在就直接插入
+            SqlNote sqlNote = sqlNoteMapper.selectByTabId(sqlNoteDto.getTabId());
+            // 然后再根据名称查询
+            if (Asserts.isNull(sqlNote)) {
+                sqlNote = new SqlNote();
+                sqlNote.setTitle(sqlNoteDto.getTitle());
+                sqlNote.setContent(sqlNoteDto.getContent());
+                sqlNote.setDataSourceId(sqlNoteDto.getDataSourceId());
+                sqlNote.setUserId(ContextUtils.getUserId());
+                sqlNote.setTabId(sqlNoteDto.getTabId());
+                return Result.success(sqlNoteMapper.insert(sqlNote));
+            }
+            sqlNote.setTitle(sqlNoteDto.getTitle());
+            sqlNote.setContent(sqlNoteDto.getContent());
+            sqlNote.setDataSourceId(sqlNoteDto.getDataSourceId());
+            sqlNote.setUserId(ContextUtils.getUserId());
+            sqlNote.setUpdateTime(new Date());
+            return Result.success(sqlNoteMapper.updateById(sqlNote));
+        } catch (Exception e) {
+            logger.error("保存SQL笔记失败", e);
+            return Result.error(StatusEnum.INSERT_EXCEPTION);
+        }
+    }
+
+    @Override
+    public Result<SqlNote> getLastSqlNote(Long dataSourceId, Long userId) {
+        SqlNote lastSqlNote = sqlNoteMapper.getLastSqlNote(dataSourceId, userId);
+        return Result.success(lastSqlNote);
+    }
+
+    @Override
+    public Result<List<SqlNote>> getNotesByTabIds(TabIdDatasourceDto tabIdDatasourceDto, Long userId) {
+        return Result.success(sqlNoteMapper.selectByTabIdAndDataSource(tabIdDatasourceDto.getTabIds(), tabIdDatasourceDto.getDataSourceId(), userId));
     }
 } 

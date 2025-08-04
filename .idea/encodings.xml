@@ -21,6 +21,8 @@
     <file url="file://$PROJECT_DIR$/datahub-datasource/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/datahub-dist/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/datahub-dist/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/datahub-ui/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/datahub-ui/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/datahub-web/dist" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/datahub-web/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/datahub-web/src/main/resources" charset="UTF-8" />

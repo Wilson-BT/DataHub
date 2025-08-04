@@ -18,6 +18,8 @@ public class RoleAccess implements Serializable {
 
     private String remark;
 
+    private String[] moduleNameArray;
+
     private Long[] moduleIdArray;
 
 

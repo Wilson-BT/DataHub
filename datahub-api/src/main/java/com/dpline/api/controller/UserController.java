@@ -35,13 +35,9 @@ public class UserController {
             return error;
         }
         User user = userService.queryUserById(userId);
+        user.setPassword("");
         return Result.success(user);
     }
-
-//    @GetMapping("/accessList")
-//    public Result<Object> getAccessList(){
-//        return Result.success(StatusEnum.SUCCESS,"logout success");
-//    }
 
     @GetMapping("/list")
     public Result<Object> listUsers(@RequestParam("pageNo") Integer pageNo,
@@ -54,14 +50,14 @@ public class UserController {
     public Result<Object> updateUser(@RequestBody User user){
         return userService.updateUser(user);
     }
-    @PostMapping("/insert")
+    @PostMapping("/create")
     public Result<Object> insertUser(@RequestBody User user){
         return userService.insertUser(user);
     }
 
 
     @PostMapping("/delete")
-    public Result<Object> deleteUser(@Param("ids") String ids){
+    public Result<Object> deleteUser(@RequestParam("ids") String ids){
         return userService.deleteUser(ids);
     }
 
@@ -71,12 +67,23 @@ public class UserController {
     }
 
     @PostMapping("/search")
-    public Result<Object> searchUser(@Param("userCode") String userCode){
+    public Result<Object> searchUser(@RequestParam("userCode") String userCode){
         return userService.searchUser(userCode);
     }
 
     @GetMapping("/simpleList")
     public Result<Object> getSimpleUserList(@RequestParam(value = "userName", required = false) String userName){
         return userService.getSimpleUserList(userName);
+    }
+
+    /**
+     * 更新密码
+     * @param oldPassword
+     * @return
+     */
+    @PostMapping("/password/update")
+    public Result<Object> updatePassword(@RequestParam(value = "oldPassword") String oldPassword,
+                                         @RequestParam(value = "newPassword") String newPassword){
+        return userService.updatePassword(oldPassword, newPassword);
     }
 }

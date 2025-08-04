@@ -16,4 +16,7 @@ public interface ModuleMapper extends GenericMapper<Module> {
     List<Module> selectAllAccessModule(@Param("userId") Long userId);
 
 
+    List<Module> selectAllAccessModuleByRoleId(@Param("roleId") Long roleId);
+
+
 }

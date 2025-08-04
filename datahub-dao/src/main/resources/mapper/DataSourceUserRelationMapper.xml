@@ -54,6 +54,13 @@
         delete from dt_datasource_user_relation
         where user_id = #{userId}
     </delete>
+    <delete id="deleteByBatchDataSourceIds">
+        delete from dt_datasource_user_relation
+        where datasource_id in
+        <foreach item="item" collection="dataSourceIds" separator="," close=")" open="(" index="index">
+            #{item}
+        </foreach>
+    </delete>
 
     <!-- 批量插入数据源用户关系 -->
     <insert id="batchInsert">

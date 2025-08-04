@@ -15,4 +15,6 @@ public interface RoleMapper extends GenericMapper<Role> {
     boolean selectByIdAndName(@Param("id") Long id,@Param("roleName") String roleName);
 
     List<Role> getNameList();
+
+    List<Long> getModuleIdsByNameList(@Param("moduleNameArray") List<String> moduleNameArray);
 }

@@ -48,13 +48,13 @@ export function createServiceConfig(env: Env.ImportMeta) {
  */
 export function getServiceBaseURL(env: Env.ImportMeta, isProxy: boolean) {
   const { baseURL, other } = createServiceConfig(env);
-
+  console.log('baseURL', baseURL); 
   const otherBaseURL = {} as Record<App.Service.OtherBaseURLKey, string>;
 
   other.forEach(item => {
     otherBaseURL[item.key] = isProxy ? item.proxyPattern : item.baseURL;
   });
-
+  // 如果开启了代理，那么返回的是代理规则的路径
   return {
     baseURL: isProxy ? createProxyPattern() : baseURL,
     otherBaseURL
@@ -68,7 +68,7 @@ export function getServiceBaseURL(env: Env.ImportMeta, isProxy: boolean) {
  */
 function createProxyPattern(key?: App.Service.OtherBaseURLKey) {
   if (!key) {
-    return '/proxy-default';
+    return '/datahub';
   }
 
   return `/proxy-${key}`;

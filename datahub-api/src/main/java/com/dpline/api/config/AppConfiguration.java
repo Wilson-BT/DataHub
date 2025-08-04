@@ -87,12 +87,12 @@ public class AppConfiguration implements WebMvcConfigurer {
         registry.addResourceHandler("doc.html").addResourceLocations("classpath:/META-INF/resources/");
         registry.addResourceHandler("swagger-ui.html").addResourceLocations("classpath:/META-INF/resources/");
         registry.addResourceHandler("/webjars/**").addResourceLocations("classpath:/META-INF/resources/webjars/");
-        
-        // 前端静态资源配置 - 使用绝对路径避免路径问题
-        String webPath = System.getProperty(Constants.APP_HOME);
-        registry.addResourceHandler("/web/**")
-                .addResourceLocations("file:" + webPath)
-                .setCachePeriod(3600); // 设置缓存1小时
+        registry.addResourceHandler("/web/**").addResourceLocations("file:web/");
+//        // 前端静态资源配置 - 使用绝对路径避免路径问题
+//        String webPath = System.getProperty(Constants.APP_HOME);
+//        registry.addResourceHandler("/web/**")
+//                .addResourceLocations("file:" + webPath)
+//                .setCachePeriod(3600); // 设置缓存1小时
     }
 
     @Override

@@ -133,4 +133,14 @@ public interface DataQueryService {
     Result<Object> getTableDDL(Long dataSourceId, String catalog, String database, String tableName);
 
     void downloadSqlExecute(SqlExecuteRequest request, HttpServletResponse response);
+    
+    /**
+     * 搜索表名
+     * 根据关键词搜索表名，返回与树形结构一致的数据格式
+     *
+     * @param dataSourceId 数据源ID
+     * @param keyword 搜索关键词
+     * @return 符合条件的表结构树
+     */
+    Result<Object> searchTables(Long dataSourceId, String keyword) throws ExecutionException;
 }

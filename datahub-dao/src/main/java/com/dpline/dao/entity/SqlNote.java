@@ -2,16 +2,20 @@ package com.dpline.dao.entity;
 
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 
 /**
  * SQL笔记实体类
  */
 @Data
+@AllArgsConstructor
+@NoArgsConstructor
 @TableName("dt_sql_note")
-public class SqlNote extends GenericModel{
-    
+public class SqlNote extends GenericModel {
     
     /**
      * 用户ID
@@ -28,19 +32,20 @@ public class SqlNote extends GenericModel{
     /**
      * 笔记名称
      */
-    @TableField("note_name")
-    private String noteName;
+    @TableField("title")
+    private String title;
     
     /**
      * SQL内容
      */
-    @TableField("sql_content")
-    private String sqlContent;
-    
+    @TableField("content")
+    private String content;
+
+
     /**
-     * 查询限制条数
+     * 数据源ID
      */
-    @TableField("limit_num")
-    private Integer limitNum;
-    
+    @TableField("datasource_id")
+    private Long dataSourceId;
+
 } 

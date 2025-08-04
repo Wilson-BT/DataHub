@@ -7,7 +7,7 @@ import {
   generateRoute,
   gitCommit,
   gitCommitVerify,
-  printSoybean,
+  printDataHub,
   release,
   updatePkg
 } from './commands';
@@ -22,7 +22,7 @@ type Command =
   | 'changelog'
   | 'release'
   | 'gen-route'
-  | 'print-soybean';
+  | 'print-datahub';
 
 type CommandAction<A extends object> = (args?: A) => Promise<void> | void;
 
@@ -54,7 +54,7 @@ interface CommandArg {
 export async function setupCli() {
   const cliOptions = await loadCliOptions();
 
-  const cli = cac(blue('soybean-admin'));
+  const cli = cac(blue('datahub-admin'));
 
   cli
     .version(lightGreen(version))
@@ -114,10 +114,10 @@ export async function setupCli() {
         await generateRoute();
       }
     },
-    'print-soybean': {
-      desc: 'print soybean',
+    'print-datahub': {
+      desc: 'print datahub',
       action: async () => {
-        await printSoybean();
+        await printDataHub();
       }
     }
   };

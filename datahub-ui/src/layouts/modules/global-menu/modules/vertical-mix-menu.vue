@@ -10,6 +10,7 @@ import { useThemeStore } from '@/store/modules/theme';
 import { useRouteStore } from '@/store/modules/route';
 import { useRouterPush } from '@/hooks/common/router';
 import { $t } from '@/locales';
+import { useRouter } from 'vue-router';
 import { useMenu, useMixMenuContext } from '../../../context';
 import FirstLevelMenu from '../components/first-level-menu.vue';
 import GlobalLogo from '../../global-logo/index.vue';
@@ -34,6 +35,7 @@ const {
   //
 } = useMixMenuContext();
 const { selectedKey, selectedKeyDummy, handleSelect } = useMenu();
+const router = useRouter();
 
 const inverted = computed(() => !themeStore.darkMode && themeStore.sider.inverted);
 
@@ -46,6 +48,17 @@ function handleSelectMixMenu(menu: App.Global.Menu) {
 
   if (menu.children?.length) {
     setDrawerVisible(true);
+    // 有子菜单的情况，使用路径导航以触发路由守卫重定向
+    console.log(`[垂直混合菜单导航] 检测到有子菜单的一级菜单: ${menu.key}, 使用路径导航触发重定向`);
+    const routes = router.getRoutes();
+    const targetRoute = routes.find((route: any) => route.name === menu.routeKey);
+    
+    if (targetRoute) {
+      router.push(targetRoute.path);
+    } else {
+      // 兜底方案，使用原来的逻辑
+      routerPushByKeyWithMetaQuery(menu.routeKey);
+    }
   } else {
     routerPushByKeyWithMetaQuery(menu.routeKey);
   }

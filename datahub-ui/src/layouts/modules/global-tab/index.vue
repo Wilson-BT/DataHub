@@ -199,7 +199,8 @@ init();
     <div>
       <ReloadButton :loading="!appStore.reloadFlag" @click="refresh" />
     </div>
-    <FullScreen :full="appStore.fullContent" @click="appStore.toggleFullContent" />
+    <!-- 注释掉全屏按钮 -->
+    <!-- <FullScreen :full="appStore.fullContent" @click="appStore.toggleFullContent" /> -->
   </DarkModeContainer>
   <ContextMenu
     :visible="dropdown.visible"

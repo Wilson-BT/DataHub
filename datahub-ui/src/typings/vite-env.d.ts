@@ -80,6 +80,12 @@ declare namespace Env {
      */
     readonly VITE_AUTH_ROUTE_MODE: 'static' | 'dynamic';
     /**
+     * The super role name
+     *
+     * It only has effect when the auth route mode is static
+     */
+    readonly VITE_STATIC_SUPER_ROLE_NAME: string;
+    /**
      * The home route key
      *
      * It only has effect when the auth route mode is static, if the route mode is dynamic, the home route key is

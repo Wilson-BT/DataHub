@@ -3,6 +3,7 @@ package com.dpline.dao.Dto;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.io.Serializable;
 import java.util.Date;
 
 /**
@@ -10,7 +11,7 @@ import java.util.Date;
  */
 @Data
 @EqualsAndHashCode(callSuper = false)
-public class SqlNoteDto {
+public class SqlNoteDto implements Serializable{
     
     /**
      * 笔记ID
@@ -30,17 +31,15 @@ public class SqlNoteDto {
     /**
      * 笔记名称
      */
-    private String noteName;
+    private String title;
     
     /**
      * SQL内容
      */
-    private String sqlContent;
-    
-    /**
-     * 查询限制条数
-     */
-    private Integer limitNum;
+    private String content;
+
+
+    private Long dataSourceId;
     
     /**
      * 创建时间

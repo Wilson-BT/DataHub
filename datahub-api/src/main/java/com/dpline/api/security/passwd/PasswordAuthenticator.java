@@ -12,8 +12,8 @@ public class PasswordAuthenticator extends AbstractAuthenticator {
     private UserService userService;
 
     @Override
-    public User login(String userId, String password) {
-        return userService.queryUserByNameAndPassword(userId, password);
+    public User login(String userName, String password) {
+        return userService.queryUserByNameAndPassword(userName, password);
     }
 
     @Override

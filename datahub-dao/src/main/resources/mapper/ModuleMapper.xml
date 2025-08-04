@@ -21,6 +21,15 @@
         join dt_module dm on drm.module_id = dm.id
         where du.id = #{userId} and dm.status = 0
     </select>
+    <select id="selectAllAccessModuleByRoleId" resultType="com.dpline.dao.entity.Module">
+        select
+        <include refid="baseSql">
+            <property name="alias" value="dm"/>
+        </include>
+        from dt_role_module_relation drm
+        join dt_module dm on drm.module_id = dm.id
+        where drm.role_id = #{roleId} and dm.status = 0
+    </select>
 
 
 </mapper>

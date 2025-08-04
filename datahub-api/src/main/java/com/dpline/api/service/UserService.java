@@ -15,7 +15,7 @@ public interface UserService {
     String refreshToken();
 
 
-    User queryUserByNameAndPassword(String userId, String password);
+    User queryUserByNameAndPassword(String userName, String password);
 
     User getUserByUserName(String userName);
 
@@ -34,4 +34,6 @@ public interface UserService {
     Result<Object> searchUser(String userName);
 
     Result<Object> getSimpleUserList(String userName);
+
+    Result<Object> updatePassword(String oldPassword, String newPassword);
 }

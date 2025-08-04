@@ -8,15 +8,18 @@ import GlobalHeader from '../modules/global-header/index.vue';
 import GlobalSider from '../modules/global-sider/index.vue';
 import GlobalTab from '../modules/global-tab/index.vue';
 import GlobalContent from '../modules/global-content/index.vue';
-import GlobalFooter from '../modules/global-footer/index.vue';
-import ThemeDrawer from '../modules/theme-drawer/index.vue';
+// import GlobalFooter from '../modules/global-footer/index.vue';
+// 注释掉主题抽屉的导入
+// import ThemeDrawer from '../modules/theme-drawer/index.vue';
 import { setupMixMenuContext } from '../context';
+import { useRouter } from 'vue-router';
 
 defineOptions({ name: 'BaseLayout' });
 
 const appStore = useAppStore();
 const themeStore = useThemeStore();
 const { childLevelMenus, isActiveFirstLevelMenuHasChildren } = setupMixMenuContext();
+const router = useRouter();
 
 const GlobalMenu = defineAsyncComponent(() => import('../modules/global-menu/index.vue'));
 
@@ -28,6 +31,18 @@ const layoutMode = computed(() => {
 
 const headerProps = computed(() => {
   const { mode, reverseHorizontalMix } = themeStore.layout;
+  
+  // 检查当前是否为单页面
+  const isSinglePage = router.currentRoute.value.meta.singlePage === true;
+
+  // 如果是单页面，始终显示折叠按钮，不显示侧边栏
+  if (isSinglePage) {
+    return {
+      showLogo: true,
+      showMenu: false,
+      showMenuToggler: true
+    };
+  }
 
   const headerPropsConfig: Record<UnionKey.ThemeLayoutMode, App.Global.HeaderProps> = {
     vertical: {
@@ -38,24 +53,34 @@ const headerProps = computed(() => {
     'vertical-mix': {
       showLogo: false,
       showMenu: false,
-      showMenuToggler: false
+      showMenuToggler: true // 修改为始终显示折叠按钮
     },
     horizontal: {
       showLogo: true,
       showMenu: true,
-      showMenuToggler: false
+      showMenuToggler: true // 修改为始终显示折叠按钮
     },
     'horizontal-mix': {
       showLogo: true,
       showMenu: true,
-      showMenuToggler: reverseHorizontalMix && isActiveFirstLevelMenuHasChildren.value
+      showMenuToggler: true // 修改为始终显示折叠按钮
     }
   };
 
   return headerPropsConfig[mode];
 });
 
-const siderVisible = computed(() => themeStore.layout.mode !== 'horizontal');
+const siderVisible = computed(() => {
+  // 检查当前是否为单页面
+  const isSinglePage = router.currentRoute.value.meta.singlePage === true;
+  
+  // 如果是单页面，不显示侧边栏
+  if (isSinglePage) {
+    return false;
+  }
+  
+  return themeStore.layout.mode !== 'horizontal';
+});
 
 const isVerticalMix = computed(() => themeStore.layout.mode === 'vertical-mix');
 
@@ -132,10 +157,10 @@ function getSiderCollapsedWidth() {
     </template>
     <GlobalMenu />
     <GlobalContent />
-    <ThemeDrawer />
-    <template #footer>
+    <!-- <ThemeDrawer /> -->
+    <!-- <template #footer>
       <GlobalFooter />
-    </template>
+    </template> -->
   </AdminLayout>
 </template>
 

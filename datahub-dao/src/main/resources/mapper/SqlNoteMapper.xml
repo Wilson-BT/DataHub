@@ -4,23 +4,27 @@
     <resultMap id="BaseResultMap" type="com.dpline.dao.entity.SqlNote">
         <id column="id" property="id" jdbcType="BIGINT"/>
         <result column="user_id" property="userId" jdbcType="BIGINT"/>
+        <result column="datasource_id" property="dataSourceId" jdbcType="BIGINT"/>
         <result column="tab_id" property="tabId" jdbcType="VARCHAR"/>
-        <result column="note_name" property="noteName" jdbcType="VARCHAR"/>
-        <result column="sql_content" property="sqlContent" jdbcType="LONGVARCHAR"/>
-        <result column="limit_num" property="limitNum" jdbcType="INTEGER"/>
+        <result column="title" property="title" jdbcType="VARCHAR"/>
+        <result column="content" property="content" jdbcType="LONGVARCHAR"/>
         <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
         <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
     </resultMap>
 
     <sql id="Base_Column_List">
-        id, user_id, tab_id, note_name, sql_content, limit_num, create_time, update_time
+        id, user_id, tab_id, datasource_id, title, content, create_time, update_time
     </sql>
-    
+    <delete id="deleteByTabId">
+        delete from dt_sql_note where tab_id = #{tabId}
+    </delete>
+
     <select id="selectByUserId" resultMap="BaseResultMap">
         select
         <include refid="Base_Column_List"/>
         from dt_sql_note
         where user_id = #{userId}
+        and datasource_id = #{dataSourceId}
         order by update_time desc
     </select>
 
@@ -30,4 +34,22 @@
         from dt_sql_note
         where tab_id = #{tabId}
     </select>
-</mapper> 
+    <select id="getLastSqlNote" resultType="com.dpline.dao.entity.SqlNote">
+        select
+        <include refid="Base_Column_List"/>
+        from dt_sql_note
+        where user_id = #{userId}
+        and datasource_id = #{dataSourceId}
+        order by update_time desc
+        limit 1
+    </select>
+    <select id="selectByTabIdAndDataSource" resultType="com.dpline.dao.entity.SqlNote">
+        select <include refid="Base_Column_List"/>
+            from dt_sql_note
+        where tab_id in <foreach item="item" collection="tabIds" index="index" open="(" separator="," close=")">
+            #{item}
+        </foreach>
+        and datasource_id = #{dataSourceId}
+        and user_id = #{userId}
+    </select>
+</mapper>

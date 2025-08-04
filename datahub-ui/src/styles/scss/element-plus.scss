@@ -38,6 +38,50 @@ html.dark:root,
   outline: 0;
 }
 
+/* 自定义消息样式 */
+.el-message {
+  background-color: #ffffff !important;
+  border-width: 0 !important;
+  box-shadow: 0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 9px 28px 8px rgba(0, 0, 0, 0.05) !important;
+  border-radius: 6px !important;
+  padding: 12px 20px !important;
+  
+  .el-message__content {
+    color: #1f2329 !important;
+    font-size: 14px !important;
+    line-height: 1.5 !important;
+  }
+  
+  .el-message__icon {
+    margin-right: 10px !important;
+    font-size: 16px !important;
+  }
+  
+  &.el-message--success {
+    .el-message__icon {
+      color: var(--el-color-success) !important;
+    }
+  }
+  
+  &.el-message--warning {
+    .el-message__icon {
+      color: var(--el-color-warning) !important;
+    }
+  }
+  
+  &.el-message--info {
+    .el-message__icon {
+      color: var(--el-color-info) !important;
+    }
+  }
+  
+  &.el-message--error {
+    .el-message__icon {
+      color: var(--el-color-danger) !important;
+    }
+  }
+}
+
 .el-menu--popup {
   min-width: unset;
 }

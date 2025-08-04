@@ -1,11 +1,14 @@
 package com.dpline.dao.entity;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.dpline.common.enums.RoleType;
 import com.dpline.common.enums.State;
 import jdk.net.SocketFlow;
+import lombok.Builder;
 import lombok.Data;
 
 import java.util.Date;
@@ -57,5 +60,10 @@ public class User extends GenericModel {
     @TableField("state")
     private State state;
 
+
+    /**
+     * 角色类型
+     */
+    private RoleType roleType;
 
 }

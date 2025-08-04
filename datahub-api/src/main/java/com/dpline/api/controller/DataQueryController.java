@@ -7,6 +7,7 @@ import com.dpline.api.request.SqlExecuteRequest;
 import com.dpline.api.service.DataQueryService;
 import com.dpline.common.utils.Asserts;
 import com.dpline.common.utils.StringUtils;
+import com.dpline.dao.Dto.NoteDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -281,31 +282,25 @@ public class DataQueryController {
         return dataQueryService.executeSql(sqlRequest);
     }
 
-//    @PostMapping({"downloadSqlExecute"})
-//    public void downloadSqlExecute(@RequestBody SqlExecuteRequest request, HttpServletResponse response) throws Exception {
-//        this.dataQueryService.downloadSqlExecute(request, response);
-//    }
 
-//    /**
-//     * 验证SQL语法（支持catalog）
-//     *
-//     * @param validateRequest 验证请求参数
-//     * @return 验证结果
-//     */
-//    @PostMapping("/validateSql")
-//    @AccessLogAnnotation()
-//    public Result<Object> validateSqlWithCatalog(@RequestBody Map<String, Object> validateRequest) throws ExecutionException {
-//        // 获取参数
-//        Long dataSourceId = Long.valueOf(validateRequest.get("dataSourceId").toString());
-//        String catalog = (String) validateRequest.get("catalog");
-//        String sql = (String) validateRequest.get("sql");
-//
-//        // 参数校验
-//        if (Asserts.isNull(dataSourceId) || StringUtils.isBlank(catalog) || StringUtils.isBlank(sql)) {
-//            return Result.error(StatusEnum.SELECT_EXCEPTION);
-//        }
-//
-//        return dataQueryService.validateSqlWithCatalog(dataSourceId, catalog, sql);
-//    }
+
+    /**
+     * 搜索表名
+     * 根据关键词搜索表名，返回与树形结构一致的数据格式
+     *
+     * @param dataSourceId 数据源ID
+     * @param keyword 搜索关键词
+     * @return 符合条件的表结构树
+     */
+    @GetMapping("/searchTables")
+    @AccessLogAnnotation()
+    public Result<Object> searchTables(@RequestParam("dataSourceId") Long dataSourceId,
+                                      @RequestParam("keyword") String keyword) throws ExecutionException {
+        if (Asserts.isNull(dataSourceId) || StringUtils.isBlank(keyword)) {
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+        
+        return dataQueryService.searchTables(dataSourceId, keyword);
+    }
 
 }
