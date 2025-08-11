@@ -48,7 +48,14 @@ public enum StatusEnum {
     // 参数错误
     PARAM_ERROR(10501,"参数错误", "parameter error."),
 
-    MODULE_NOT_EXIST(10601,"模块不存在", "module not exists.");
+    MODULE_NOT_EXIST(10601,"模块不存在", "module not exists."),
+
+    // 会话相关错误
+    SESSION_NOT_EXIST(10701,"会话不存在", "session not exists"),
+
+    REQUEST_PARAMS_NOT_VALID_ERROR(10702,"请求参数无效", "request params not valid"),
+
+    INTERNAL_SERVER_ERROR_ARGS(10703,"内部服务器错误", "internal server error");
 
 
 

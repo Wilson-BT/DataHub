@@ -21,6 +21,25 @@ import { layouts, views } from '../elegant/imports';
 import { getRoutePath, transformElegantRoutesToVueRoutes } from '../elegant/transform';
 
 /**
+ * 动态获取首页重定向路径
+ * 
+ * 逻辑：
+ * 1. 首先检查环境变量配置的 VITE_ROUTE_HOME 路由是否在用户权限路由中存在
+ * 2. 如果存在，重定向到该路由
+ * 3. 如果不存在，重定向到用户权限路由中的第一个路由
+ * 4. 如果没有权限路由，则重定向到默认的 /home
+ * 
+ * @param to 目标路由
+ * @returns 重定向路径
+ */
+function getHomeRedirectPath(): string {
+  const defaultHomePath = getRoutePath(import.meta.env.VITE_ROUTE_HOME) || '/home';
+  
+  // 由于在路由配置阶段无法访问 Pinia store，这里先返回默认路径
+  // 实际的权限检查和重定向逻辑应该在路由守卫中处理
+  return defaultHomePath;
+}
+/**
  * 根路由配置
  * 
  * 功能：
@@ -37,7 +56,7 @@ import { getRoutePath, transformElegantRoutesToVueRoutes } from '../elegant/tran
 export const ROOT_ROUTE: CustomRoute = {
   name: 'root',
   path: '/',
-  redirect: getRoutePath(import.meta.env.VITE_ROUTE_HOME) || '/home',
+  redirect: getHomeRedirectPath(),
   meta: {
     title: 'root',
     constant: true

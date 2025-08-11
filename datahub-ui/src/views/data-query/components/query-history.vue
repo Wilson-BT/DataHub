@@ -278,6 +278,7 @@ const clearHistory = () => {
   flex-direction: column;
   background: #ffffff;
   overflow: hidden;
+  font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
 }
 
 .history-header {
@@ -330,6 +331,7 @@ const clearHistory = () => {
       border-radius: 6px;
       padding: 6px 12px;
       transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
     }
   }
 }
@@ -398,7 +400,8 @@ const clearHistory = () => {
   }
 
   .sql-content {
-    font-family: 'Consolas', monospace;
+    font-family: 'Consolas', 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 14px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -420,12 +423,15 @@ const clearHistory = () => {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    font-size: 14px;
+    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
   }
 
   .el-table__header th {
     height: 40px !important;
-    font-weight: bold;
+    font-weight: 600;
     color: #000000;
+    font-size: 14px;
     font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
   }
 
@@ -433,6 +439,7 @@ const clearHistory = () => {
     td {
       padding: 10px 12px;
       color: #000000;
+      font-size: 14px;
       font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
     }
   }
@@ -468,6 +475,7 @@ const clearHistory = () => {
     padding: 12px;
     background-color: #f9f9f9;
     border-radius: 4px;
+    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
     
     .info-item {
       display: flex;
@@ -478,10 +486,14 @@ const clearHistory = () => {
         font-weight: 500;
         color: #606266;
         margin-right: 8px;
+        font-size: 14px;
+        font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
       }
       
       .value {
         color: #303133;
+        font-size: 14px;
+        font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
       }
     }
   }
@@ -518,7 +530,7 @@ const clearHistory = () => {
       padding: 16px;
       background-color: #fafafa;
       color: #333;
-      font-family: 'Consolas', monospace;
+      font-family: 'Consolas', 'JetBrains Mono', 'Fira Code', monospace;
       font-size: 14px;
       line-height: 1.6;
       white-space: pre-wrap;
@@ -563,7 +575,7 @@ const clearHistory = () => {
       margin: 0;
       padding: 12px;
       color: #f56c6c;
-      font-family: 'Consolas', monospace;
+      font-family: 'Consolas', 'JetBrains Mono', 'Fira Code', monospace;
       font-size: 14px;
       line-height: 1.5;
       white-space: pre-wrap;

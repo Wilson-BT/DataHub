@@ -8,9 +8,84 @@ import { CONTENT_TYPE } from '@/constants/http';
 import { getAuthorization, showErrorMsg } from './shared';
 import type { RequestInstanceState } from './type';
 
+// Token刷新状态管理
+let isRefreshing = false;
+let failedQueue: Array<{resolve: (value: any) => void, reject: (reason?: any) => void, config: any}> = [];
+
 const isHttpProxy = import.meta.env.DEV && import.meta.env.VITE_HTTP_PROXY === 'Y';
 const { baseURL, otherBaseURL } = getServiceBaseURL(import.meta.env, isHttpProxy);
-console.log('baseURL', baseURL); //datahub
+console.log('baseURL', baseURL); // datahub
+
+
+function handleLogout() {
+  const authStore = useAuthStore();
+  authStore.resetStore();
+}
+// 处理等待队列
+function processQueue(error: any, token: string | null = null) {
+  failedQueue.forEach(({ resolve, reject, config }) => {
+    if (error) {
+      reject(error);
+    } else {
+      // 更新请求头中的token
+      config.headers.token = token;
+      resolve(config);
+    }
+  });
+  failedQueue = [];
+}
+
+// Token刷新处理函数
+async function handleTokenRefresh(response: AxiosResponse, instance: any): Promise<any> {
+  const originalConfig = response.config;
+  
+  if (isRefreshing) {
+    // 如果正在刷新，将请求加入队列
+    return new Promise((resolve, reject) => {
+      failedQueue.push({ resolve, reject, config: originalConfig });
+    }).then(config => {
+      return instance(config);
+    });
+  }
+  
+  isRefreshing = true;
+  
+  try {
+    // 动态导入fetchRefreshToken避免循环依赖
+    const { fetchRefreshToken } = await import('@/service/api/auth');
+    const { data: refreshResult, error } = await fetchRefreshToken();
+
+    if (!error && refreshResult?.token) {
+      // 更新本地存储的token
+      // 更新认证store中的token
+      const authStore = useAuthStore();
+      authStore.updateToken(refreshResult.token);
+
+      // 处理等待队列
+      processQueue(null, refreshResult.token);
+
+      // 更新原始请求的token
+      originalConfig.headers.token = refreshResult.token;
+
+      // 重新发送原始请求
+      return instance(originalConfig);
+    } 
+    // 刷新失败，处理等待队列并登出
+    processQueue(new Error('Token刷新失败'), null);
+    handleLogout();
+    return Promise.reject(new Error('Token刷新失败，请重新登录'));
+
+  } catch (error) {
+    // 刷新token失败，处理等待队列并登出
+    console.error('Token刷新失败:', error);
+    processQueue(error, null);
+    handleLogout();
+    return Promise.reject(error);
+  } finally {
+    isRefreshing = false;
+  }
+}
+
 export const request = createFlatRequest<App.Service.Response, RequestInstanceState>(
   {
     baseURL, // 基础路径，后面会被拼接具体接口的 url 比如login等，如果开启了代理，那么后续会被代理到其他地址
@@ -31,12 +106,8 @@ export const request = createFlatRequest<App.Service.Response, RequestInstanceSt
       return String(response.data.code) === import.meta.env.VITE_SERVICE_SUCCESS_CODE;
     },
     async onBackendFail(response, instance) {
-      const authStore = useAuthStore();
+      // const authStore = useAuthStore();
       const responseCode = String(response.data.code);
-
-      function handleLogout() {
-        authStore.resetStore();
-      }
 
       function logoutAndCleanup() {
         handleLogout();
@@ -71,19 +142,6 @@ export const request = createFlatRequest<App.Service.Response, RequestInstanceSt
           .then(() => {
             logoutAndCleanup();
           });
-        // window.$dialog?.error({
-        //   title: $t('common.error'),
-        //   content: response.data.msg,
-        //   positiveText: $t('common.confirm'),
-        //   maskClosable: false,
-        //   closeOnEsc: false,
-        //   onPositiveClick() {
-        //     logoutAndCleanup();
-        //   },
-        //   onClose() {
-        //     logoutAndCleanup();
-        //   }
-        // });
 
         return null;
       }
@@ -99,7 +157,7 @@ export const request = createFlatRequest<App.Service.Response, RequestInstanceSt
     transformBackendResponse(response) {
       // 导出接口直接返回完整响应
       if (response.config?.url?.includes('/export')) {
-        return response
+        return response;
       }
       return response.data.data;
     },
@@ -113,6 +171,19 @@ export const request = createFlatRequest<App.Service.Response, RequestInstanceSt
       if (error.code === BACKEND_ERROR_CODE) {
         message = error.response?.data?.msg || message;
         backendErrorCode = String(error.response?.data?.code || '');
+      }
+
+      // 处理HTTP状态码401和402 (这些是HTTP状态码，不是业务状态码)
+      if (error.response?.status === 401) {
+        // 401: 完全未授权，直接登出
+        handleLogout();
+        // return;
+      }
+
+      if (error.response?.status === 402) {
+        // 402: token过期但可刷新
+        handleTokenRefresh(error.response, request);
+        return;
       }
 
       // the error message is displayed in the modal

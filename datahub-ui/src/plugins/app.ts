@@ -87,7 +87,7 @@ async function getHtmlBuildTime(): Promise<string | null> {
   const baseUrl = import.meta.env.VITE_BASE_URL || '/';
 
   try {
-    const res = await fetch(`${baseUrl}index.html?time=${Date.now()}`);
+    const res = await fetch(`${baseUrl}/index.html?time=${Date.now()}`);
 
     if (!res.ok) {
       console.error('getHtmlBuildTime error:', res.status, res.statusText);

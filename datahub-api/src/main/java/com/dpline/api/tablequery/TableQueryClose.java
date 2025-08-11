@@ -19,10 +19,10 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-public class TableQueryProxy<T> {
+public class TableQueryClose<T> {
 
     // logger
-    private static final Logger logger = LoggerFactory.getLogger(TableQueryProxy.class);
+    private static final Logger logger = LoggerFactory.getLogger(TableQueryClose.class);
 
     /**
      *
@@ -47,25 +47,8 @@ public class TableQueryProxy<T> {
         }
     }
 
-    public T executeMutilSql(DataSource dataSource, String sql, int limit, Function<ResultSet,T> resultHandler) throws Exception {
+    public T executeMutilSql(DataSource dataSource, List<String> sqlList, Function<ResultSet,T> resultHandler) throws Exception {
         // 所有select 都加上limit
-        List<String> sqlList = SqlSplitter.splitSql(sql).stream().map(
-            sqlItem -> {
-                // 清理SQL语句前后的换行符、回车符、空格和分号
-                // 移除前后的换行符和回车符
-                sqlItem = sqlItem.trim().replaceAll("^[\n]+|[\n]+$", "").replaceAll("^[\r\n]+|[\n\r]+$", "");
-                // 我只想判断 select 语句结尾是否是 limit 数字，比如 limit 111 或者 limit 000,222 这两种方式
-                if (sqlItem.toLowerCase().startsWith("select") && !sqlItem.toLowerCase().contains("limit")) {
-                    sqlItem += " LIMIT " + limit;
-                }
-                // 移除末尾的分号
-                if (sqlItem.endsWith(";")) {
-                    sqlItem = sqlItem.substring(0, sqlItem.length() - 1);
-                }
-                logger.debug("清理后的SQL: {}", sqlItem);
-                return sqlItem;
-            }
-        ).collect(Collectors.toList());
         logger.info("执行SQL: {}", sqlList);
         if (sqlList.isEmpty()){
             logger.error("SQL语句不能为空");
@@ -148,6 +131,7 @@ public class TableQueryProxy<T> {
                 if (sqlItem.toLowerCase().startsWith("select") && !sqlItem.toLowerCase().contains("limit") && limit > 0) {
                     sqlItem += " LIMIT " + limit;
                 }
+                // 
                 // 移除末尾的分号
                 if (sqlItem.endsWith(";")) {
                     sqlItem = sqlItem.substring(0, sqlItem.length() - 1);

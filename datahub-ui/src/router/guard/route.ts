@@ -26,16 +26,14 @@ import type {
   NavigationGuardNext,
   RouteLocationNormalized,
   RouteLocationRaw,
-  Router,
-  RouteRecordNormalized
+  RouteRecordNormalized,
+  Router
 } from 'vue-router';
 import type { RouteKey, RoutePath } from '@elegant-router/types';
-// import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/store/modules/auth';
 import { useRouteStore } from '@/store/modules/route';
 import { localStg } from '@/utils/storage';
 import { getRouteName } from '@/router/elegant/transform';
-// import { router } from '@/router';
 
 /**
  * 检查用户是否有访问当前路由的权限
@@ -57,31 +55,65 @@ function checkRouteAuth(
 ): boolean {
   // 如果是超级管理员，直接返回true
   if (authStore.isStaticSuper) {
-    console.log('[DataHub路由] 🔑 用户是超级管理员，允许访问所有路由');
     return true;
   }
 
   // 获取当前路由名称
   const routeName = to.name as string;
   if (!routeName) {
-    console.log('[DataHub路由] ❌ 路由名称不存在，拒绝访问');
     return false;
   }
 
   // 获取所有已注册的路由
   const routes = router.getRoutes();
-  console.log('[DataHub路由] 🔑 已注册的路由列表:', routes);
   // 检查路由是否存在
   const routeExists = routes.some(route => route.name === routeName);
   if (!routeExists) {
-    console.log(`[DataHub路由] ❌ 路由 "${routeName}" 不在已注册路由列表中，拒绝访问`);
     return false;
   }
   // 默认情况下，如果路由存在且用户已登录，允许访问
-  console.log(`[DataHub路由] ✅ 路由 "${routeName}" 存在且用户已登录，允许访问`);
   return true;
 }
 
+/**
+ * 获取智能重定向路径
+ * 
+ * 逻辑：
+ * 1. 首先检查环境变量配置的 VITE_ROUTE_HOME 路由是否在用户权限路由中存在
+ * 2. 如果存在，重定向到该路由
+ * 3. 如果不存在，重定向到用户权限路由中的第一个路由
+ * 4. 如果没有权限路由，则重定向到默认的 /home
+ * 
+ * @returns 重定向路径
+ */
+function getSmartRedirectPath(): string {
+  const routeStore = useRouteStore();
+  
+  // 获取默认首页路径
+  const defaultHomePath = `/${import.meta.env.VITE_ROUTE_HOME || 'home'}`;
+  
+  // 获取用户的认证路由列表
+  const authRoutes = routeStore.getAuthRoutes();
+  
+  if (!authRoutes || authRoutes.length === 0) {
+    return defaultHomePath;
+  }
+  
+  // 检查默认首页路由是否在认证路由中存在
+  const homeRouteExists = authRoutes.some(route => {
+    const routePath = route.path;
+    return routePath === defaultHomePath;
+  });
+  
+  if (homeRouteExists) {
+    return defaultHomePath;
+  }
+  
+  // 如果默认首页路由不存在，使用认证路由中的第一个路由
+  const firstAuthRoute = authRoutes[0];
+  
+  return firstAuthRoute?.path || defaultHomePath;
+}
 
 /**
  * 创建核心路由守卫
@@ -107,19 +139,17 @@ function checkRouteAuth(
  *
  * @param router Vue Router 实例
  */
-
 export function createRouteGuard(router: Router) {
   router.beforeEach(async (to, from, next) => {
-    // 1. 初始化路由数据（首次访问或刷新页面时）
+    // ==================== 步骤1: 路由初始化检查 ====================
     const location = await initRoute(to);
-    console.log('[DataHub路由] 🔑 location：', location);
 
     if (location) {
       next(location);
       return;
     }
 
-    // 2. 获取认证状态和用户信息
+    // ==================== 步骤2: 获取认证状态和路由配置 ====================
     const authStore = useAuthStore();
 
     // 定义关键路由名称
@@ -127,24 +157,21 @@ export function createRouteGuard(router: Router) {
     const loginRoute: RouteKey = 'login';
     const noAuthorizationRoute: RouteKey = '403';
 
-    // 3. 检查用户登录状态和路由权限要求
+    // ==================== 步骤3: 检查登录状态和路由权限要求 ====================
     const isLogin = Boolean(localStg.get('token'));
     const needLogin = !to.meta.constant;
 
-    // 4. 检查用户是否有访问权限
-    // 检查用户是否为超级管理员或者路由是否在已注册的路由中
+    // ==================== 步骤4: 权限验证 ====================
     const hasAuth = checkRouteAuth(to, router, authStore);
-    console.log('[DataHub路由] 🔐 hasAuth：', hasAuth);
 
-    // 5. 处理各种路由场景
+    // ==================== 步骤5: 路由场景处理 ====================
 
     // 场景1: 已登录用户访问登录页，重定向到首页
-    console.log('[DataHub路由] 🔑 to.name：', to.name);
     if (to.name === loginRoute && isLogin) {
       next({ name: rootRoute });
       return;
     }
-    console.log('[DataHub路由] 🔑 needLogin：', needLogin);
+
     // 场景2: 访问常量路由（如错误页），直接允许
     if (!needLogin) {
       handleRouteSwitch(to, from, next, router);
@@ -160,15 +187,11 @@ export function createRouteGuard(router: Router) {
     // 场景4: 已登录但权限不足，重定向到有权限的第一个路由
     if (!hasAuth) {
       // 查找用户有权限访问的第一个认证路由
-      const firstAuthorizedRoute = findFirstAuthorizedRoute(router, authStore);
+      const firstAuthorizedRoute = findFirstAuthorizedRoute(router.getRoutes());
       
       if (firstAuthorizedRoute) {
-        // 如果找到了有权限的路由，重定向到该路由
-        console.log(`[DataHub路由] 🔄 权限不足，重定向到: ${String(firstAuthorizedRoute.name)}`);
         next({ name: firstAuthorizedRoute.name });
       } else {
-        // 如果没有找到有权限的路由，重定向到403页面
-        console.log('[DataHub路由] 🔄 没有找到有权限的路由，重定向到403页面');
         next({ name: noAuthorizationRoute });
       }
       return;
@@ -206,7 +229,7 @@ async function initRoute(to: RouteLocationNormalized): Promise<RouteLocationRaw 
   const notFoundRoute: RouteKey = 'not-found';
   const isNotFoundRoute = to.name === notFoundRoute;
 
-  // 步骤1: 初始化常量路由（如果尚未初始化），比如登录页、错误页等
+  // ==================== 阶段1: 常量路由初始化检查 ====================
   if (!routeStore.isInitConstantRoute) {
     await routeStore.initConstantRoute();
 
@@ -223,16 +246,16 @@ async function initRoute(to: RouteLocationNormalized): Promise<RouteLocationRaw 
     return location;
   }
 
+  // ==================== 阶段2: 用户登录状态检查 ====================
   const isLogin = Boolean(localStg.get('token'));
-  console.log('[DataHub路由] 🔑 isLogin：', isLogin);
-  // 步骤2: 处理未登录用户的路由访问
+
+  // ==================== 阶段3: 未登录用户处理 ====================
   if (!isLogin) {
     // 如果是常量路由且不是404页面，允许访问
     if (to.meta.constant && !isNotFoundRoute) {
-      routeStore.onRouteSwitchWhenNotLoggedIn();
       return null;
     }
-
+    
     // 未登录用户访问需要认证的路由，重定向到登录页
     const loginRoute: RouteKey = 'login';
     const query = getRouteQueryOfLoginRoute(to, routeStore.routeHome);
@@ -245,17 +268,24 @@ async function initRoute(to: RouteLocationNormalized): Promise<RouteLocationRaw 
     return location;
   }
 
-  // 步骤3: 处理已登录用户的认证路由初始化
+  // ==================== 阶段4: 认证路由初始化 ====================
   if (!routeStore.isInitAuthRoute) {
-    console.log('[DataHub路由] 🔐 初始化认证路由');
-
     // 初始化认证路由
     await routeStore.initAuthRoute();
 
     // 认证路由初始化完成后，处理可能的重定向
     if (isNotFoundRoute) {
       const rootRoute: RouteKey = 'root';
-      const path = to.redirectedFrom?.name === rootRoute ? '/' : to.fullPath;
+      const isFromRoot = to.redirectedFrom?.name === rootRoute;
+      
+      let path: string;
+      
+      if (isFromRoot) {
+        // 如果是从根路由重定向过来的404，执行智能重定向逻辑
+        path = getSmartRedirectPath();
+      } else {
+        path = to.fullPath;
+      }
 
       const location: RouteLocationRaw = {
         path,
@@ -268,17 +298,18 @@ async function initRoute(to: RouteLocationNormalized): Promise<RouteLocationRaw 
     }
   }
 
-  // 确保用户路由权限已获取
+  // ==================== 阶段5: 用户权限获取 ====================
   await routeStore.onRouteSwitchWhenLoggedIn();
 
-  // the auth route is initialized
-  // it is not the "not-found" route, then it is allowed to access
+  // ==================== 阶段6: 最终路由验证 ====================
+  // 认证路由已初始化，如果不是404路由，则允许访问
   if (!isNotFoundRoute) {
     return null;
   }
 
-  // it is captured by the "not-found" route, then check whether the route exists
+  // 如果被404路由捕获，检查路由是否在全局认证路由中存在
   const exist = await routeStore.getIsAuthRouteExist(to.path as RoutePath);
+
   const noPermissionRoute: RouteKey = '403';
 
   if (exist) {
@@ -301,7 +332,7 @@ async function initRoute(to: RouteLocationNormalized): Promise<RouteLocationRaw 
  * - 返回第一个有效的子路由路径
  *
  * @param routeName 父路由名称
- * @param router Vue Router实例
+ * @param routes 路由记录数组
  * @returns 第一个子路由的路径，如果没有则返回null
  */
 function findFirstVisibleChildRoute(routeName: string, routes: RouteRecordNormalized[]): string | null {
@@ -332,11 +363,10 @@ function findFirstVisibleChildRoute(routeName: string, routes: RouteRecordNormal
  * 检查路由是否有可见的子路由
  *
  * @param routeName 路由名称
- * @param router Vue Router实例
+ * @param routes 路由记录数组
  * @returns 是否有可见的子路由
  */
 function hasVisibleChildren(routeName: string, routes: RouteRecordNormalized[]): boolean {
-
   // 查找目标路由
   const targetRoute = routes.find((route: RouteRecordNormalized) => route.name === routeName);
 
@@ -353,20 +383,14 @@ function hasVisibleChildren(routeName: string, routes: RouteRecordNormalized[]):
  * 功能：
  * - 遍历所有已注册的路由
  * - 过滤出非常量路由（需要认证的路由）
- * - 检查用户是否有权限访问
  * - 返回第一个有权限访问的路由
  * 
- * @param router Vue Router实例
- * @param authStore 认证状态存储
+ * @param routes 路由记录数组
  * @returns 有权限访问的第一个路由，如果没有则返回null
  */
 function findFirstAuthorizedRoute(
-  router: Router,
-  authStore: ReturnType<typeof useAuthStore>
+  routes: RouteRecordNormalized[]
 ): RouteRecordNormalized | null {
-  // 获取所有已注册的路由
-  const routes = router.getRoutes();
-  
   // 过滤出非常量路由（需要认证的路由）
   const authRoutes = routes.filter(route => 
     // 排除常量路由（登录页、错误页等）
@@ -388,13 +412,10 @@ function findFirstAuthorizedRoute(
     return orderA - orderB;
   });
   
-  console.log('[DataHub路由] 🔑 认证路由列表:', authRoutes);
   return authRoutes[0];
 }
 
 function handleRouteSwitch(to: RouteLocationNormalized, from: RouteLocationNormalized, next: NavigationGuardNext, router: Router) {
-  // route with href
-
   // 处理外部链接路由
   // 如果路由配置中包含href属性，表示这是一个外部链接
   // 使用window.open在新标签页中打开外部链接
@@ -414,8 +435,6 @@ function handleRouteSwitch(to: RouteLocationNormalized, from: RouteLocationNorma
   // 检查是否访问的是有子路由的父级路由
   if (to.name && hasVisibleChildren(to.name as string, routes)) {
     const firstChildPath = findFirstVisibleChildRoute(to.name as string, routes);
-
-    console.log(`[DataHub路由] 🔄 自动重定向: ${String(to.name)} → ${firstChildPath}`);
 
     if (firstChildPath) {
       // 重定向到第一个子路由

@@ -91,6 +91,15 @@ public interface DataQueryService {
      */
     Result<Object> executeSql(SqlExecuteRequest sqlExecuteRequest) throws ExecutionException;
 
+//    /**
+//     * 使用会话管理执行SQL查询
+//     *
+//     * @param sqlExecuteRequest SQL执行请求
+//     * @param sessionId 会话ID
+//     * @return 查询结果
+//     */
+//    Result<Object> executeSqlWithSession(SqlExecuteRequest sqlExecuteRequest) throws ExecutionException;
+
     /**
      * 获取数据库树
      *
@@ -143,4 +152,10 @@ public interface DataQueryService {
      * @return 符合条件的表结构树
      */
     Result<Object> searchTables(Long dataSourceId, String keyword) throws ExecutionException;
+
+    int cleanAllSessions();
+
+    boolean stopSqlExecution(String sessionId) throws Exception;
+
+    Result<Object> executeSqlWithConnection(SqlExecuteRequest sqlRequest);
 }

@@ -17,18 +17,8 @@
       <template #two>
         <!-- 右侧面板：根据状态显示SQL编辑器或元数据探查器 -->
         <div class="right-panel">
-          <!-- 显示元数据探查器时 -->
-          <div v-if="showMetadataExplorer" class="metadata-panel" key="metadata-panel">
-            <MetadataExplorer
-              v-model="showMetadataExplorer"
-              :table-info="selectedTableInfo"
-
-              :inline-mode="true"
-            />
-          </div>
-
-          <!-- 默认显示SQL编辑器和查询结果 -->
-          <div v-else class="editor-panel">
+          <!-- 编辑器面板 - 始终保持在DOM中，避免组件销毁 -->
+          <div v-show="!showMetadataExplorer" class="editor-panel">
             <!-- 上下分屏面板，比例为3:2 -->
             <pane-split horizontal ratio="3/2">
               <template #one>
@@ -70,6 +60,15 @@
               </template>
             </pane-split>
           </div>
+
+          <!-- 元数据探查器 - 绝对定位覆盖，避免布局闪烁 -->
+          <div v-if="showMetadataExplorer" class="metadata-panel-overlay">
+            <MetadataExplorer
+              v-model="showMetadataExplorer"
+              :table-info="selectedTableInfo"
+              :inline-mode="true"
+            />
+          </div>
         </div>
       </template>
     </pane-split>
@@ -79,14 +78,15 @@
 <script lang="ts" setup>
 /* eslint-disable */
 // 导入API和工具函数
-import { executeSql, exportSqlResult } from '@/service/api/data-query'
-import type { QueryHistoryRecord } from '@/views/data-governance/data-query/components/query-history.vue'
-import DatabaseTree from '@/views/data-governance/data-query/components/database-tree.vue'
-import MetadataExplorer from '@/views/data-governance/data-query/components/metadata-explorer.vue'
-import SqlEditor from '@/views/data-governance/data-query/components/sql-editor.vue'
-import QueryResult from '@/views/data-governance/data-query/components/query-result.vue'
-import QueryHistory from '@/views/data-governance/data-query/components/query-history.vue'
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { executeSql, exportSqlResult, closeSession, closeSessions, cleanupOldSessions } from '@/service/api/data-query'
+import type { QueryHistoryRecord } from '@/views/data-query/components/query-history.vue'
+import DatabaseTree from '@/views/data-query/components/database-tree.vue'
+import MetadataExplorer from '@/views/data-query/components/metadata-explorer.vue'
+import SqlEditor from '@/views/data-query/components/sql-editor.vue'
+import QueryResult from '@/views/data-query/components/query-result.vue'
+import QueryHistory from '@/views/data-query/components/query-history.vue'
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useAuthStore } from '@/store/modules/auth'
 
 
 // 辅助函数：生成当地时区的时间戳，格式：YYYY-MM-DDThh-mm-ss
@@ -191,7 +191,17 @@ watch(activeTab, (newActiveTab) => {
 // 获取当前活动标签页的查询结果（非计算属性，使用函数返回引用）
 const getCurrentQueryResult = (): QueryResultData => {
   const tab = editorTabs.value.find(tab => tab.id === activeTab.value)
-  return tab ? tab.queryResult : editorTabs.value[0].queryResult
+  if (tab && tab.queryResult) {
+    return tab.queryResult
+  }
+
+  // 如果找不到当前标签页或其查询结果，尝试使用第一个标签页
+  if (editorTabs.value.length > 0 && editorTabs.value[0].queryResult) {
+    return editorTabs.value[0].queryResult
+  }
+
+  // 最后的安全保障：返回一个空的查询结果
+  return createEmptyResult()
 }
 
 
@@ -334,34 +344,34 @@ const handleExecuteSql = async (sql: string, limit: number) => {
     // 保存当前的limit值到当前标签页
     setQueryLimit(limit)
 
-    // 调用API执行SQL
+    // 调用API执行SQL，使用当前活动的tabId作为sessionId
     const response = await executeSql({
       dataSourceId,
       catalog: selectedCatalog.value,
       sql,
-      limit
+      limit,
+      sessionId: activeTab.value
     })
-
           // 处理返回结果
-      if (response.data) {
-        // 直接将 API 返回的数据映射到当前标签页的查询结果
-        currentResult.columns = response.data.columns || []
-        currentResult.rows = response.data.rows || []
-        currentResult.total = response.data.total || 0
-        currentResult.executionTime = response.data.executionTime || 0
-        currentResult.status = response.data.status || ''
-        currentResult.errorMsg = response.data.errorMsg || ''
+    if (response.data) {
+      // 直接将 API 返回的数据映射到当前标签页的查询结果
+      currentResult.columns = response.data.columns || []
+      currentResult.rows = response.data.rows || []
+      currentResult.total = response.data.total || 0
+      currentResult.executionTime = response.data.executionTime || 0
+      currentResult.status = response.data.status || ''
+      currentResult.errorMsg = response.data.errorMsg || ''
 
-        console.log('处理后的查询结果:', currentResult)
+      console.log('处理后的查询结果:', currentResult)
 
-        // 添加查询记录到历史
-        addQueryToHistory(sql, currentResult, selectedCatalog.value, limit)
+      // 添加查询记录到历史
+      addQueryToHistory(sql, currentResult, selectedCatalog.value, limit)
 
-        // 如果当前处于历史记录视图，切换回查询结果视图
-        if (getCurrentHistoryState()) {
-          setCurrentHistoryState(false)
-        }
+      // 如果当前处于历史记录视图，切换回查询结果视图
+      if (getCurrentHistoryState()) {
+        setCurrentHistoryState(false)
       }
+    }
   } catch (error) {
     console.error('SQL execution error:', error)
     // 清空结果
@@ -486,12 +496,13 @@ const handleExportLatestHistory = async () => {
       sql: latestRecord.sql,
       limit: 1000000, // 设置一个很大的限制，使其导出全量数据
       fileName: defaultFileName, // 添加文件名参数，不包含扩展名，让后端根据类型添加
-      fileType: 'CSV' // 指定导出类型为CSV，对应后端FileType.CSV枚举
+      fileType: 'CSV', // 指定导出类型为CSV，对应后端FileType.CSV枚举
+      sessionId: activeTab.value // 使用当前活动的tabId作为sessionId
     })
     console.log('导出响应:', response)
 
     // 现在使用修改后的request拦截器，应该能获取到完整的响应对象
-    const headers = response.headers
+    const headers = (response as any).headers
     const contentDisposition = headers?.['content-disposition']
     console.log('响应头:', headers)
     console.log('Content-Disposition:', contentDisposition)
@@ -627,7 +638,15 @@ watch(() => editorTabs.value.length, (newLength, oldLength) => {
 });
 
 // 组件挂载后，主动获取一次catalog列表并确保所有标签页属性完整
-onMounted(() => {
+onMounted(async () => {
+  // 首先清理所有旧的session连接
+  try {
+    await cleanupOldSessions()
+    console.log('已清理旧的session连接')
+  } catch (error) {
+    console.warn('清理旧session失败:', error)
+  }
+
   // 确保所有现有标签页都有必要的属性
   editorTabs.value.forEach((tab: any) => {
     if (!tab.queryResult) {
@@ -650,7 +669,120 @@ onMounted(() => {
 
   // 加载历史记录
   loadQueryHistoryFromLocalStorage()
+  
+  // 添加beforeunload事件监听
+  // window.addEventListener('beforeunload', handleBeforeUnload)
 })
+
+// 组件卸载时关闭所有session
+onUnmounted(async () => {
+  // 获取认证store实例
+  const authStore = useAuthStore()
+  
+  // 只有在用户仍然登录的情况下才关闭sessions
+  if (authStore.isLogin) {
+    try {
+      const sessionIds = editorTabs.value.map(tab => tab.id)
+      if (sessionIds.length > 0) {
+        await closeSessions(sessionIds)
+        console.log(`已关闭 ${sessionIds.length} 个session`)
+      }
+    } catch (error) {
+      console.warn('关闭sessions失败:', error)
+    }
+  } else {
+    console.log('用户已退出登录，跳过关闭sessions操作')
+  }
+  
+  // 移除beforeunload事件监听
+  // window.removeEventListener('beforeunload', handleBeforeUnload)
+})
+/**
+ * 场景1：正常使用
+用户在数据查询页面 → 点击其他菜单 → 触发 onUnmounted → 正常关闭sessions
+
+场景2：意外关闭
+用户在数据查询页面 → 直接关闭浏览器标签页 → 触发 beforeunload → 使用 sendBeacon 关闭sessions
+
+场景3：页面刷新
+用户在数据查询页面 → 按F5刷新 → 触发 beforeunload → 关闭旧sessions → 页面重新加载
+ */
+// 浏览器关闭/刷新时关闭所有session
+// const handleBeforeUnload = (event) => {
+//   console.log('🔥 beforeunload事件被触发！', event)
+  
+//   try {
+//     const sessionIds = editorTabs.value.map(tab => tab.id)
+//     console.log('🔥 准备关闭的sessionIds:', sessionIds)
+    
+//     if (sessionIds.length > 0) {
+//       // 将sessionIds转换为逗号分隔的字符串，一次性请求
+//       const sessionIdString = sessionIds.join(',')
+//       console.log('🔥 sessionIdString:', sessionIdString)
+      
+//       // 尝试多种方式确保请求能够发送成功
+      
+//       // 方式1: 使用sendBeacon (推荐方式，专为页面卸载设计)
+//       const apiUrl = window.location.origin + '/datahub/dataQuery/releaseSession'
+//       console.log('🔥 完整API URL:', apiUrl)
+      
+//       const formData = new FormData()
+//       formData.append('sessionId', sessionIdString)
+      
+//       const beaconSuccess = navigator.sendBeacon(apiUrl, formData)
+//       console.log('🔥 sendBeacon结果:', beaconSuccess)
+      
+//       if (beaconSuccess) {
+//         return // 成功发送，直接返回
+//       }
+      
+//       // 方式2: 如果sendBeacon失败，尝试同步XMLHttpRequest
+//       console.warn('🔥 sendBeacon失败，尝试同步XMLHttpRequest')
+//       try {
+//         const xhr = new XMLHttpRequest()
+//         xhr.open('POST', apiUrl, false) // 同步请求，阻塞页面卸载直到完成
+//         xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded')
+//         xhr.timeout = 3000 // 设置3秒超时
+        
+//         const params = new URLSearchParams()
+//         params.append('sessionId', sessionIdString)
+        
+//         xhr.send(params.toString())
+//         console.log('🔥 同步XMLHttpRequest已发送，状态:', xhr.status)
+        
+//         if (xhr.status === 200) {
+//           console.log(`🔥 已通过同步请求关闭 ${sessionIds.length} 个session`)
+//           return
+//         }
+//       } catch (xhrError) {
+//         console.error('🔥 同步XMLHttpRequest失败:', xhrError)
+//       }
+      
+//       // 方式3: 最后尝试使用fetch with keepalive
+//       console.warn('🔥 XMLHttpRequest失败，尝试fetch with keepalive')
+//       try {
+//         fetch(apiUrl, {
+//           method: 'POST',
+//           body: formData,
+//           keepalive: true // 关键：即使页面卸载也保持连接
+//         }).then(() => {
+//           console.log(`🔥 已通过fetch keepalive关闭 ${sessionIds.length} 个session`)
+//         }).catch(fetchError => {
+//           console.error('🔥 fetch keepalive失败:', fetchError)
+//         })
+//       } catch (fetchError) {
+//         console.error('🔥 fetch keepalive异常:', fetchError)
+//       }
+      
+//     } else {
+//       console.log('🔥 没有需要关闭的session')
+//     }
+//   } catch (error) {
+//     console.error('🔥 beforeunload关闭sessions失败:', error)
+//   }
+  
+//   // 不返回字符串，避免显示确认对话框
+// }
 
 /**
  * 切换查询历史记录面板
@@ -796,15 +928,31 @@ const addQueryToHistory = (sql: string, result: QueryResultData, catalog: string
   overflow: hidden;
 }
 
-// 右侧面板样式
+// 右侧面板样式 - 添加相对定位
 .right-panel {
+  position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
   background: #ffffff;
 }
 
-// 元数据面板样式
+// 元数据面板覆盖层样式 - 使用绝对定位避免布局闪烁
+.metadata-panel-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  background: #ffffff;
+  z-index: 10;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+// 保留原有元数据面板样式（备用）
 .metadata-panel {
   height: 100%;
   overflow: hidden;
@@ -836,6 +984,25 @@ const addQueryToHistory = (sql: string, result: QueryResultData, catalog: string
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+// 元数据探查器滑入动画
+.metadata-slide-enter-active {
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.metadata-slide-leave-active {
+  transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.metadata-slide-enter-from {
+  opacity: 0;
+  transform: translateX(20px);
+}
+
+.metadata-slide-leave-to {
+  opacity: 0;
+  transform: translateX(20px);
 }
 
 // 全局面板分割样式调整

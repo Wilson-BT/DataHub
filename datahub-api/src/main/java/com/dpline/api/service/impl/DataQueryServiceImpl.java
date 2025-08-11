@@ -1,9 +1,22 @@
 package com.dpline.api.service.impl;
+
+import cn.hutool.core.collection.CollectionUtil;
+import com.dpline.api.interceptor.ContextUtils;
 import com.dpline.api.request.SqlExecuteRequest;
+import com.dpline.api.service.SessionConnectionManager;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.ResultSetMetaData;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import com.dpline.api.tablequery.JdbcResult;
 import com.dpline.api.tablequery.OriginResultSet;
-import com.dpline.api.tablequery.TableQueryProxy;
-import com.dpline.api.tablequery.TableQuerySql;
+import com.dpline.api.tablequery.TableQueryClose;
+import com.dpline.api.tablequery.StarRocksTableQuerySql;
+import com.dpline.api.tablequery.TableQueryNoClose;
 import com.dpline.api.utils.SqlQueryDownloadTool;
 import com.dpline.common.Constants;
 import com.dpline.common.enums.CatalogType;
@@ -45,13 +58,13 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.HashMap;
 import java.util.Map;
 
-import static com.dpline.api.tablequery.TableQuerySql.getTableDDLQuerySql;
 
 /**
  * 数据查询服务接口
@@ -69,6 +82,11 @@ public class DataQueryServiceImpl implements DataQueryService {
 
     @Autowired
     private SqlNoteMapper sqlNoteMapper;
+
+    @Autowired
+    SessionConnectionManager sessionConnectionManager;
+
+    private ConcurrentHashMap<String, Statement> statementMap = new ConcurrentHashMap<>();
 
     /**
      * 执行SQL查询（支持catalog）
@@ -127,17 +145,22 @@ public class DataQueryServiceImpl implements DataQueryService {
         }
     }
 
+//    @Override
+//    public Result<Object> executeSqlWithSession(SqlExecuteRequest sqlExecuteRequest) throws ExecutionException {
+//        return null;
+//    }
+
     /**
      * 执行SQL查询的具体实现
      */
     private SqlQueryResult executeSqlQuery(DataSource dataSource, String catalog, String sql, Integer limit) throws Exception {
         // 如果数据库不为空，设置当前使用的数据库
-        String executeSql = sql;
-        if (StringUtils.isNotBlank(catalog)) {
-            executeSql = "set catalog " + catalog + ";" + executeSql;
+        List<String> executeSql = null;
+        if (dataSource.getType().equalsIgnoreCase(DbType.STARROCKS.name()) && StringUtils.isNotBlank(catalog)) {
+            executeSql = StarRocksTableQuerySql.getWholeSql(catalog,"", sql,limit);
         }
         // 使用已存在的工具类执行查询
-        TableQueryProxy<SqlQueryResult> sqlExecutor = new TableQueryProxy<>();
+        TableQueryClose<SqlQueryResult> sqlExecutor = new TableQueryClose<>();
         // 结果处理函数
         Function<ResultSet, SqlQueryResult> resultHandler = rs -> {
             SqlQueryResult sqlQueryResult = new SqlQueryResult();
@@ -197,7 +220,79 @@ public class DataQueryServiceImpl implements DataQueryService {
         };
         
         // 执行查询并返回结果,结果可能为空
-        return sqlExecutor.executeMutilSql(dataSource, executeSql, limit, resultHandler);
+        return sqlExecutor.executeMutilSql(dataSource, executeSql, resultHandler);
+    }
+
+    private SqlQueryResult executeSqlQueryWithConnection(SqlExecuteRequest sqlExecuteRequest,
+                                                         DataSource dataSource) throws Exception {
+        // 如果数据库不为空，设置当前使用的数据库
+        List<String> executeSql = null;
+        if (dataSource.getType().equalsIgnoreCase(DbType.STARROCKS.name()) && StringUtils.isNotBlank(sqlExecuteRequest.getCatalog())) {
+            executeSql = StarRocksTableQuerySql.getWholeSql(sqlExecuteRequest.getCatalog(),"",sqlExecuteRequest.getSql(),sqlExecuteRequest.getLimit());
+        }
+        // 使用已存在的工具类执行查询
+        TableQueryNoClose<SqlQueryResult> sqlExecutor = new TableQueryNoClose<>();
+        // 结果处理函数
+        Function<ResultSet, SqlQueryResult> resultHandler = rs -> {
+            SqlQueryResult sqlQueryResult = new SqlQueryResult();
+            List<String> columns = new ArrayList<>();
+            List<List<Object>> rows = new ArrayList<>();
+            try {
+                // 如果结果为空，那么则表示没有查询语句
+                if (Asserts.isNull(rs)) {
+                    sqlQueryResult.setStatus(ResultStatus.SUCCESS);
+                    return sqlQueryResult;
+                }
+                // 获取列信息
+                ResultSetMetaData metaData = rs.getMetaData();
+                int columnCount = metaData.getColumnCount();
+
+                for (int i = 1; i <= columnCount; i++) {
+                    columns.add(metaData.getColumnLabel(i));
+                }
+
+                // 读取行数据
+                long rowCount = 0;
+                while (rs.next()) {
+                    List<Object> row = new ArrayList<>();
+                    for (int i = 1; i <= columnCount; i++) {
+                        Object value = rs.getObject(i);
+                        // 处理特殊类型
+                        if (value == null) {
+                            row.add(null);
+                        } else if (value instanceof java.sql.Timestamp ||
+                                value instanceof java.sql.Date ||
+                                value instanceof java.sql.Time) {
+                            row.add(value.toString());
+                        } else {
+                            row.add(value);
+                        }
+                    }
+                    rows.add(row);
+                    rowCount++;
+                }
+                sqlQueryResult.setStatus(ResultStatus.SUCCESS);
+                sqlQueryResult.setColumns(columns);
+                sqlQueryResult.setRows(rows);
+                sqlQueryResult.setTotal(rowCount);
+            } catch (SQLException e) {
+                logger.error("处理SQL查询结果失败", e);
+                throw new RuntimeException("处理SQL查询结果失败", e);
+            } finally {
+                try {
+                    if (rs != null){
+                        rs.close();
+                    }
+                } catch (SQLException e) {
+                    logger.error("关闭ResultSet失败", e);
+                }
+            }
+            return sqlQueryResult;
+        };
+        // 执行查询并返回结果,结果可能为空
+        return sqlExecutor.executeMutilSql(sqlExecuteRequest.getSessionId(),
+                sessionConnectionManager.getOrCreateConnection(sqlExecuteRequest.getSessionId(), String.valueOf(sqlExecuteRequest.getDataSourceId())),
+                executeSql, resultHandler);
     }
 
     /**
@@ -666,7 +761,7 @@ public class DataQueryServiceImpl implements DataQueryService {
         result.add(tablesCategory);
         result.add(viewsCategory);
         // 然后加载表和视图
-        TableQueryProxy<List<String>> stringTableQueryExecutor = new TableQueryProxy<>();
+        TableQueryClose<List<String>> stringTableQueryExecutor = new TableQueryClose<>();
         // 查询表列表
         String tableQuerySql = "";
         String viewsSql = "";
@@ -871,7 +966,7 @@ public class DataQueryServiceImpl implements DataQueryService {
                 }
                 return stringBuilder.toString();
             };
-            new TableQueryProxy<String>().executeDownload(dataSource,
+            new TableQueryClose<String>().executeDownload(dataSource,
                     request.getSql(),
                     limit,
                     resultHandler);
@@ -931,7 +1026,7 @@ public class DataQueryServiceImpl implements DataQueryService {
     private TableStructureDto queryTableStructure(DataSource dataSource, String catalog, String catalogType, String database, String tableName) throws Exception {
        //查询具体表结构
         String viewsSql = getTableSchemaQuerySql(DbType.valueOf(dataSource.getType()), catalog, catalogType, database, tableName);
-        TableQueryProxy<TableStructureDto> tableStructureDtoTableQueryExecutor = new TableQueryProxy<>();
+        TableQueryClose<TableStructureDto> tableStructureDtoTableQueryExecutor = new TableQueryClose<>();
         Function<ResultSet, TableStructureDto> resultHandler = rs -> {
             TableStructureDto tableStructureDto = new TableStructureDto();
             tableStructureDto.setTableName(tableName);
@@ -980,7 +1075,7 @@ public class DataQueryServiceImpl implements DataQueryService {
      * 查询表DDL语句的具体实现
      */
     private String queryTableDDL(DataSource dataSource, String catalog, String database, String tableName) throws Exception {
-        String tableDDLQuerySql = getTableDDLQuerySql(catalog, database, tableName);
+        String tableDDLQuerySql = StarRocksTableQuerySql.getTableDDLQuerySql(catalog, database, tableName);
         // tableDDLQuerySql
         Function<ResultSet, String> resultHandler = rs -> {
             StringBuilder stringBuilder = new StringBuilder();
@@ -1000,7 +1095,7 @@ public class DataQueryServiceImpl implements DataQueryService {
             }
             return stringBuilder.toString();
         };
-        return new TableQueryProxy<String>().executeQuery(dataSource, tableDDLQuerySql,resultHandler);
+        return new TableQueryClose<String>().executeQuery(dataSource, tableDDLQuerySql,resultHandler);
     }
 
     /**
@@ -1009,7 +1104,7 @@ public class DataQueryServiceImpl implements DataQueryService {
     private TablePreviewDto queryTablePreview(DataSource dataSource, String catalog, String database, String tableName, Integer limit) throws ExecutionException {
         try {
             // 生成查询SQL
-            String previewSql = TableQuerySql.getTablePreviewQuerySql(catalog, database, tableName, limit);
+            String previewSql = StarRocksTableQuerySql.getTablePreviewQuerySql(catalog, database, tableName, limit);
             logger.info("执行表数据预览SQL: {}", previewSql);
             
             // 直接使用DataSourceClientProvider获取连接并执行查询
@@ -1065,7 +1160,7 @@ public class DataQueryServiceImpl implements DataQueryService {
                 previewDto.setRows(rows);
                 return previewDto;
             };
-            return new TableQueryProxy<TablePreviewDto>().executeQuery(dataSource, previewSql,resultHandler);
+            return new TableQueryClose<TablePreviewDto>().executeQuery(dataSource, previewSql,resultHandler);
         } catch (Exception e) {
             logger.error("查询表数据预览失败，catalog: {}, database: {}, tableName: {}, limit: {}", 
                         catalog, database, tableName, limit, e);
@@ -1081,13 +1176,13 @@ public class DataQueryServiceImpl implements DataQueryService {
     private String getTableSchemaQuerySql(DbType dbType,String catalog, String catalogType,String database,String table) {
         switch (dbType){
             case MYSQL:
-                return TableQuerySql.getShowColumnSql(null,database,table);
+                return StarRocksTableQuerySql.getShowColumnSql(null,database,table);
             case DORIS:
             case STARROCKS:
                 if(catalogType.equalsIgnoreCase("Internal")){
-                    return TableQuerySql.getInformationQuerySql(database,table);
+                    return StarRocksTableQuerySql.getInformationQuerySql(database,table);
                 } else if(catalogType.equalsIgnoreCase("JDBC")){
-                    return TableQuerySql.getShowColumnSql(catalog,database,table);
+                    return StarRocksTableQuerySql.getShowColumnSql(catalog,database,table);
                 }
             default:
                 logger.error("不支持的数据库类型: {}", dbType);
@@ -1141,6 +1236,23 @@ public class DataQueryServiceImpl implements DataQueryService {
         }
     }
 
+    @Override
+    public int cleanAllSessions() {
+        Long userId = ContextUtils.getUserId();
+        logger.info("正在清理所有Session...");
+        return sessionConnectionManager.cleanAllSessions(String.format("note-%s",userId.toString()));
+    }
+
+    /**
+     * 停止SQL执行
+     * @param sessionId
+     * @return
+     */
+    @Override
+    public boolean stopSqlExecution(String sessionId) throws Exception {
+        return new TableQueryNoClose().cancelQuery(sessionId);
+    }
+
 
     /**
      * 根据关键词搜索表名
@@ -1177,7 +1289,6 @@ public class DataQueryServiceImpl implements DataQueryService {
                     tableNode.setDatabase(databaseName);
 //                    tableNode.setComment(comment);
                     tableNode.setIsLeaf(true);
-                    
                     results.add(tableNode);
                 }
             }
@@ -1185,7 +1296,74 @@ public class DataQueryServiceImpl implements DataQueryService {
         
         return results;
     }
+
+     /*
+     * @param sqlExecuteRequest SQL执行请求
+     * @param sessionId 会话ID
+     * @return 查询结果
+     */
+//    @Override
+//    public Result<Object> executeSqlWithSession(SqlExecuteRequest sqlExecuteRequest) throws ExecutionException {
+//            // 使用会话管理获取数据库连接
+//            // 使用会话连接执行SQL
+//            return executeSqlWithConnection(sqlExecuteRequest);
+//     Connection connection = sessionConnectionManager.getOrCreateConnection(sqlExecuteRequest.getSessionId(), String.valueOf(sqlExecuteRequest.getDataSourceId()));
+//    }
     
+    /**
+     * 使用指定连接执行SQL
+     */
+    public Result<Object> executeSqlWithConnection(SqlExecuteRequest sqlExecuteRequest) {
+        long dataSourceId = sqlExecuteRequest.getDataSourceId();
+        String catalog = sqlExecuteRequest.getCatalog();
+        String sql = sqlExecuteRequest.getSql();
+        int limit = sqlExecuteRequest.getLimit();
+        // 参数校验
+        if (Asserts.isNull(dataSourceId)) {
+            logger.error("数据源ID不能为空");
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+        if (StringUtils.isBlank(sql)) {
+            logger.error("SQL语句不能为空");
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+        if (StringUtils.isBlank(catalog)) {
+            logger.error("Catalog不能为空");
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+        // 默认限制条数
+        if (limit <= 0) {
+            sqlExecuteRequest.setLimit(100); // 默认100条
+        }
+        if (limit > 1000) {
+            sqlExecuteRequest.setLimit(1000);
+        }
+        // 查询数据源信息
+        DataSource dataSource = dataSourceMapper.selectById(dataSourceId);
+        if (Asserts.isNull(dataSource)) {
+            logger.error("数据源不存在，dataSourceId: {}", dataSourceId);
+            return Result.error(StatusEnum.DATASOURCE_NOT_EXIST);
+        }
+        SqlQueryResult sqlQueryResult = new SqlQueryResult();
+        try {
+            // 执行SQL查询
+            long startTime = System.currentTimeMillis();
+            sqlQueryResult = executeSqlQueryWithConnection(sqlExecuteRequest, dataSource);
+            // 如果为空，说明没有select语句
+            long executionTime = System.currentTimeMillis() - startTime;
+            // 添加执行时间到结果
+            sqlQueryResult.setExecutionTime(executionTime);
+            logger.info("成功执行SQL查询，耗时: {}ms", executionTime);
+            return Result.success(sqlQueryResult);
+        } catch (Exception e) {
+            logger.error("执行SQL查询失败，dataSourceId: {}, catalog: {}, sql: {}", dataSourceId, catalog, sql, e);
+            sqlQueryResult.setErrorMsg(e.getMessage());
+            sqlQueryResult.setStatus(ResultStatus.FAILED);
+            return Result.success(sqlQueryResult);
+        }
+    }
+
+
     /**
      * 构建表名搜索SQL
      */

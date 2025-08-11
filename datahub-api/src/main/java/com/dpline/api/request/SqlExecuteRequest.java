@@ -20,4 +20,6 @@ public class SqlExecuteRequest implements Serializable {
 
     private String fileName;
 
+    private String sessionId;
+
 }

@@ -162,6 +162,7 @@ const local: App.I18n.Schema = {
     500: '服务器错误',
     'iframe-page': '外链页面',
     home: '首页',
+    'data-query': '数据查询',
     'data-governance': '数据治理',
     'data-governance_data-query': '数据查询',
     'system-settings': '系统设置',

@@ -30,11 +30,11 @@ export function getDataBaseTree(params?: any) {
 }
 
 /**
- * 根据数据源获取catalog列表
+ * 获取catalog列表
  * @param dataSourceId 数据源ID
  * @returns Promise<TreeNode[]>
  */
-export function getCatalogList(dataSourceId: string) {
+export function getCatalogList(dataSourceId: number) {
   return request({
     url: '/dataQuery/getCatalogList',
     method: 'get',
@@ -253,6 +253,7 @@ export function executeSql(params: {
   catalog: string
   sql: string
   limit?: number
+  sessionId?: string
 }) {
   return request({
     url: '/dataQuery/executeSql',
@@ -261,6 +262,7 @@ export function executeSql(params: {
     },
     method: 'post',
     data: params,
+    timeout: 400000 // 超时时间设置为5分钟
   })
 }
 
@@ -293,6 +295,7 @@ export function exportSqlResult(params: {
   limit?: number
   fileName?: string     // 新增：导出文件名，对接后端/export接口的fileName字段
   fileType?: string     // 新增：导出文件类型，可选值：CSV, XLSX, JSON，对应后端FileType枚举
+  sessionId?: string    // 新增：会话ID，使用tabId作为sessionId
 }) {
   return request({
     url: '/dataQuery/export',
@@ -302,7 +305,7 @@ export function exportSqlResult(params: {
     headers: {
       'Content-Type':CONTENT_TYPE.JSON,
     },
-    timeout: 60000 // 超时时间设置为60秒
+    timeout: 400000 // 超时时间设置为5分钟
   })
 }
 
@@ -419,6 +422,63 @@ export function getNotesByTabIds(tabIds: string[] , dataSourceId: number) {
       'Content-Type': CONTENT_TYPE.JSON,
     },
     data: { tabIds, dataSourceId }
+  })
+}
+
+/**
+ * 关闭指定的session
+ * @param sessionId 会话ID（即tabId）
+ * @returns Promise
+ */
+export function closeSession(sessionId: string) {
+  return request({
+    url: '/dataQuery/releaseSession',
+    method: 'post',
+    params: { sessionId }
+  })
+}
+
+/**
+ * 批量关闭多个session
+ * @param sessionIds 会话ID数组
+ * @returns Promise
+ */
+export function closeSessions(sessionIds: string[]) {
+  if (!sessionIds || sessionIds.length === 0) {
+    return Promise.resolve()
+  }
+  // 将sessionIds数组转换为逗号分隔的字符串，一次性请求释放所有session
+  const sessionIdString = sessionIds.join(',')
+
+  return request({
+    url: '/dataQuery/releaseSessions',
+    method: 'post',
+    params: { sessionIds: sessionIdString }
+  })
+}
+
+/**
+ * 停止SQL查询执行
+ * @param sessionId 会话ID（即tabId）
+ * @returns Promise
+ */
+export function stopSqlExecution(sessionId: string) {
+  return request({
+    url: '/dataQuery/stopSqlExecution',
+    method: 'post',
+    params: { sessionId }
+  })
+}
+
+/**
+ * 清理所有旧的session连接
+ * 页面初始化时调用，清理之前遗留的旧会话连接
+ * @returns Promise
+ */
+export function cleanupOldSessions() {
+  return request({
+    url: '/dataQuery/cleanupOldSessions',
+    method: 'post'
   })
 }
 

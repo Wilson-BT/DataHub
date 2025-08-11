@@ -7,13 +7,13 @@ import com.dpline.api.service.DataSourceService;
 import com.dpline.api.utils.PageRows;
 import com.dpline.api.utils.ServiceUtil;
 import com.dpline.common.enums.DbType;
+import com.dpline.common.enums.RoleType;
 import com.dpline.common.utils.Asserts;
 import com.dpline.common.utils.ExceptionUtil;
 import com.dpline.common.utils.JSONUtils;
 import com.dpline.dao.Dto.DataSourceAuthDto;
 import com.dpline.dao.entity.DataSource;
 import com.dpline.dao.entity.DataSourceUserRelation;
-import com.dpline.dao.entity.GenericModel;
 import com.dpline.dao.entity.User;
 import com.dpline.dao.mapper.DataSourceMapper;
 import com.dpline.dao.mapper.DataSourceUserRelationMapper;
@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 @Service
@@ -158,7 +159,21 @@ public class DataSourceServiceImpl implements DataSourceService {
                 .pageNo(pageNo)
                 .pageSize(pageSize)
                 .build();
-        ServiceUtil.executePagination(pageRows, ()-> Collections.singletonList(dataSourceMapper.listDataSourceByName(dsName)));
+        Optional<User> userOpt = ContextUtils.getUser();
+        if (!userOpt.isPresent()) {
+            return Result.error(StatusEnum.USER_NOT_EXIST);
+        }
+
+        ServiceUtil.executePagination(pageRows, ()-> {
+            User user = userOpt.get();
+            List<DataSource> dataSources = new ArrayList<>();
+            if(user.getRoleType().equals(RoleType.ADMIN)){
+                dataSources = dataSourceMapper.listDataSourceByName(dsName);
+            }else {
+                dataSources = dataSourceMapper.listDataSourceByNameAndUser(user.getId(),dsName);
+            }
+            return Collections.singletonList(dataSources);
+        });
         return Result.success(pageRows);
     }
 

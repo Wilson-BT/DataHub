@@ -107,26 +107,15 @@ export const generatedRoutes: GeneratedRoute[] = [
     }
   },
   {
-    name: 'data-governance',
-    path: '/data-governance',
-    component: 'layout.base',
+    name: 'data-query',
+    path: '/data-query',
+    component: 'layout.base$view.data-query',
     meta: {
-      title: 'data-governance',
-      i18nKey: 'route.data-governance',
-      order: 2,
-      icon: 'carbon:data-structured'
-    },
-    children: [
-      {
-        name: 'data-governance_data-query',
-        path: '/data-governance/data-query',
-        component: 'view.data-governance_data-query',
-        meta: {
-          title: 'data-governance_data-query',
-          i18nKey: 'route.data-governance_data-query'
-        }
-      }
-    ]
+      title: 'data-query',
+      i18nKey: 'route.data-query',
+      icon: 'mdi:database-search',
+      order: 2
+    }
   },
   {
     name: 'home',
@@ -171,7 +160,7 @@ export const generatedRoutes: GeneratedRoute[] = [
     meta: {
       title: 'system-settings',
       i18nKey: 'route.system-settings',
-      order: 3,
+      order: 4,
       icon: 'carbon:settings'
     },
     children: [

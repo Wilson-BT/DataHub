@@ -395,8 +395,9 @@ watch(
 /* ==================== 下拉菜单样式 ==================== */
 :deep(.el-dropdown-menu) {
   .el-dropdown-menu__item {
-    font-size: 13px;
+    font-size: 14px;
     color: #000000;
+    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
     
     &:hover {
       background-color: #f0f7ff;
@@ -508,7 +509,7 @@ watch(
 
     .json-content {
       font-family: 'Consolas', 'JetBrains Mono', 'Fira Code', monospace;
-      font-size: 13px;
+      font-size: 14px;
       line-height: 1.6;
       color: #000000;
       padding: 16px;

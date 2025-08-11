@@ -5,9 +5,13 @@ import com.dpline.api.config.Result;
 import com.dpline.api.enums.StatusEnum;
 import com.dpline.api.request.SqlExecuteRequest;
 import com.dpline.api.service.DataQueryService;
+import com.dpline.api.service.SessionConnectionManager;
+import com.dpline.api.tablequery.TableQueryNoClose;
 import com.dpline.common.utils.Asserts;
 import com.dpline.common.utils.StringUtils;
 import com.dpline.dao.Dto.NoteDto;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,8 +34,13 @@ import java.util.concurrent.ExecutionException;
 @RequestMapping("/dataQuery")
 public class DataQueryController {
 
+    private static final Logger logger = LoggerFactory.getLogger(DataQueryController.class);
+
     @Autowired
     private DataQueryService dataQueryService;
+
+    @Autowired
+    private SessionConnectionManager sessionConnectionManager;
 
     /**
      * 执行SQL查询
@@ -269,7 +278,7 @@ public class DataQueryController {
     }
 
     /**
-     * 执行SQL查询（支持catalog）
+     * 执行SQL查询（支持catalog和自动会话管理）
      *
      * @param sqlRequest SQL查询请求参数
      * @return 查询结果
@@ -277,11 +286,20 @@ public class DataQueryController {
     @PostMapping("/executeSql")
     @AccessLogAnnotation(ignoreResponse = true)
     public Result<Object> executeSql(@RequestBody SqlExecuteRequest sqlRequest) throws ExecutionException {
-//        int limit = sqlRequest.getLimit() > 0 ? sqlRequest.getLimit() : 100;
         // 参数校验
-        return dataQueryService.executeSql(sqlRequest);
+        if (Asserts.isNull(sqlRequest.getDataSourceId()) || StringUtils.isBlank(sqlRequest.getSql())) {
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+        // 检查是否提供了 sessionId，如果有则使用自动会话管理
+        String sessionId = sqlRequest.getSessionId();
+        if (StringUtils.isNotBlank(sessionId)) {
+            // 使用自动会话管理执行SQL
+            return dataQueryService.executeSqlWithConnection(sqlRequest);
+        } else {
+            // 没有sessionId，使用原始实现
+            return dataQueryService.executeSql(sqlRequest);
+        }
     }
-
 
 
     /**
@@ -301,6 +319,120 @@ public class DataQueryController {
         }
         
         return dataQueryService.searchTables(dataSourceId, keyword);
+    }
+
+    /**
+     * 释放会话连接
+     * 当前端tab页面关闭时调用，释放对应的数据库连接
+     * 支持单个sessionId或多个sessionId（用逗号分隔）
+     *
+     * @param sessionId 会话ID，支持单个ID或多个ID用逗号分隔
+     * @return 释放结果
+     */
+    @PostMapping("/releaseSessions")
+    @AccessLogAnnotation()
+    public Result<Object> releaseSessions(@RequestParam("sessionIds") String sessionId) {
+        if (StringUtils.isBlank(sessionId)) {
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+        
+        try {
+            // 支持批量释放：如果sessionId包含逗号，则按逗号分割处理多个session
+            String[] sessionIds = sessionId.split(",");
+            int successCount = 0;
+            int totalCount = sessionIds.length;
+            
+            for (String id : sessionIds) {
+                String trimmedId = id.trim();
+                if (StringUtils.isNotBlank(trimmedId)) {
+                    try {
+                        sessionConnectionManager.closeSession(trimmedId);
+                        sessionConnectionManager.removeSessionStatementMap(trimmedId);
+                        successCount++;
+                        logger.info("会话连接已释放: {}", trimmedId);
+                    } catch (Exception e) {
+                        logger.error("释放会话连接失败: {}", trimmedId, e);
+                    }
+                }
+            }
+            
+            if (successCount == totalCount) {
+                return Result.success(String.format("成功释放 %d 个会话连接", successCount));
+            } else {
+                return Result.success(String.format("释放会话连接完成，成功: %d，失败: %d", successCount, totalCount - successCount));
+            }
+        } catch (Exception e) {
+            logger.error("批量释放会话连接失败: {}", sessionId, e);
+            return Result.error(StatusEnum.INTERNAL_SERVER_ERROR_ARGS);
+        }
+    }
+
+    @PostMapping("/releaseSession")
+    @AccessLogAnnotation()
+    public Result<Object> releaseSession(@RequestParam("sessionId") String sessionId) {
+        if (StringUtils.isBlank(sessionId)) {
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+
+        try {
+            // 支持批量释放：如果sessionId包含逗号，则按逗号分割处理多个session
+            String[] sessionIds = sessionId.split(",");
+            int successCount = 0;
+            int totalCount = sessionIds.length;
+
+            for (String id : sessionIds) {
+                String trimmedId = id.trim();
+                if (StringUtils.isNotBlank(trimmedId)) {
+                    try {
+                        sessionConnectionManager.closeSession(trimmedId);
+                        sessionConnectionManager.removeSessionStatementMap(trimmedId);
+                        successCount++;
+                        logger.info("会话连接已释放: {}", trimmedId);
+                    } catch (Exception e) {
+                        logger.error("释放会话连接失败: {}", trimmedId, e);
+                    }
+                }
+            }
+
+            if (successCount == totalCount) {
+                return Result.success(String.format("成功释放 %d 个会话连接", successCount));
+            } else {
+                return Result.success(String.format("释放会话连接完成，成功: %d，失败: %d", successCount, totalCount - successCount));
+            }
+        } catch (Exception e) {
+            logger.error("批量释放会话连接失败: {}", sessionId, e);
+            return Result.error(StatusEnum.INTERNAL_SERVER_ERROR_ARGS);
+        }
+    }
+
+
+    /**
+     * 清理旧会话连接
+     * 页面加载时调用，清理指定时间之前创建的旧会话连接
+     *
+     * @return 清理结果
+     */
+    @PostMapping("/cleanupOldSessions")
+    @AccessLogAnnotation()
+    public Result<Object> cleanupOldSessions() {
+        try {
+            return Result.success(dataQueryService.cleanAllSessions());
+        } catch (Exception e) {
+            logger.error("清理旧会话失败", e);
+            return Result.error(StatusEnum.INTERNAL_SERVER_ERROR_ARGS);
+        }
+    }
+
+    @PostMapping("/stopSqlExecution")
+    @AccessLogAnnotation()
+    public Result<Object> stopSqlExecution(@RequestParam("sessionId") String sessionId) {
+        try {
+            boolean stopResult = dataQueryService.stopSqlExecution(sessionId);
+            return Result.success();
+        } catch (Exception e) {
+            logger.error("清理旧会话失败", e);
+            return Result.error(StatusEnum.INTERNAL_SERVER_ERROR_ARGS);
+        }
     }
 
 }

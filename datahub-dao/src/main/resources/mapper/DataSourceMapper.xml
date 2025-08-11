@@ -56,5 +56,20 @@
             and type=#{type}
         </if>
     </select>
-
+    <select id="listDataSourceByNameAndUser" resultType="com.dpline.dao.entity.DataSource">
+        select
+        <include refid="baseSql">
+            <property name="alias" value="ds"/>
+        </include>
+        from dt_datasource ds
+        where 1=1
+        <if test="userId != null">
+            and ds.id in (
+                select datasource_id from dt_datasource_user_relation where user_id=#{userId}
+            )
+        </if>
+        <if test="name != null and name != ''">
+            and ds.name like concat('%',#{name},'%')
+        </if>
+    </select>
 </mapper>

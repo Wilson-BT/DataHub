@@ -109,7 +109,8 @@
         select
         <include refid="column_no_password"><property name="alias" value="u"/></include>
         from dt_user u
-        where id not in ( select user_id from dt_datasource_user_relation where datasource_id=#{dataSourceId}) and role_id != 1v and u.state = 0
+        join dt_role dr on u.role_id = dr.id and dr.role_type != 0 and u.state = 0
+        where u.id not in ( select user_id from dt_datasource_user_relation where datasource_id=#{dataSourceId})
     </select>
     <select id="querySuperUsers" resultType="com.dpline.dao.entity.User">
         select

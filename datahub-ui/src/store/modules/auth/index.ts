@@ -2,12 +2,13 @@ import { computed, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { defineStore } from 'pinia';
 import { useLoading } from '@sa/hooks';
-import { fetchGetUserInfo, fetchLogin, type LoginParams } from '@/service/api';
+import { loginRSA } from '@/config/auth.config';
+import { fetchGetUserInfo, fetchLogin, LoginParams } from '@/service/api';
+import { cleanupOldSessions } from '@/service/api/data-query';
 import { useRouterPush } from '@/hooks/common/router';
 import { localStg } from '@/utils/storage';
 import { SetupStoreId } from '@/enum';
 import { $t } from '@/locales';
-import { loginRSA } from '@/config/auth.config';
 // import { encryptPassword } from '@/utils/encrypt'; // 需要安装jsencrypt后启用
 import { useRouteStore } from '../route';
 import { useTabStore } from '../tab';
@@ -21,6 +22,12 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
   const { loading: loginLoading, startLoading, endLoading } = useLoading();
 
   const token = ref(getToken());
+
+  // 更新token方法
+  function updateToken(newToken: string) {
+    localStg.set('token', newToken);
+    token.value = newToken;
+  }
 
   const userInfo: Api.Auth.UserInfo = reactive({
     id: 0,
@@ -111,7 +118,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
   async function login(userName: string, password: string, redirect = true) {
     startLoading();
 
-    let processedPassword = password;
+    const processedPassword = password;
     
     // RSA加密密码（需要安装jsencrypt后启用）
     // if (loginRSA) {
@@ -228,6 +235,23 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     }
   }
 
+  /**
+   * 退出登录并清理 sessions
+   */
+  async function logoutWithSessionCleanup() {
+    try {
+      // 在退出登录前清理所有 sessions
+      await cleanupOldSessions();
+      console.log('[DataHub认证] 🧹 Sessions 清理完成');
+    } catch (error) {
+      console.warn('[DataHub认证] ⚠️ Sessions 清理失败:', error);
+      // 即使清理失败也继续退出登录流程
+    }
+    
+    // 执行正常的退出登录流程
+    await resetStore();
+  }
+
   return {
     token,
     userInfo,
@@ -236,6 +260,8 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     loginLoading,
     resetStore,
     login,
-    initUserInfo
+    initUserInfo,
+    updateToken,
+    logoutWithSessionCleanup
   };
 });

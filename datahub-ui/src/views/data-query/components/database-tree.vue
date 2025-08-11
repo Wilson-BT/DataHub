@@ -556,7 +556,7 @@ const loadCatalogList = async () => {
   }
 
   try {
-    const response = await fetchCatalogList(selectedDataSourceId.value)
+    const response = await fetchCatalogList(Number(selectedDataSourceId.value))
     if (response && response.data) {
       treeData.value = response.data
       console.log('Catalog列表加载成功', response.data)
@@ -1114,7 +1114,7 @@ defineExpose({
   position: relative;
   box-sizing: border-box;
   font-size: 14px;
-  font-family: Consolas, monospace;
+  // font-family: Consolas, monospace;
 
   .node-icon {
     margin-right: 4px;
@@ -1229,7 +1229,7 @@ defineExpose({
 :deep(.el-tree) {
   width: 100% !important;
   min-width: 0 !important;
-  font-family: Consolas, monospace;
+  // font-family: Consolas, monospace;
 
   .el-tree-node {
     width: 100% !important;
@@ -1241,13 +1241,18 @@ defineExpose({
     min-width: 0 !important;
     box-sizing: border-box !important;
     padding-right: 0 !important; // 去除默认右边距
+    height: 30px !important; // 增加节点高度，从默认的26px增加到32px
+    line-height: 32px !important; // 对应调整行高
+    padding-top: 2px !important; // 增加上内边距
+    padding-bottom: 2px !important; // 增加下内边距
   }
 
   /* 修改树形结构内部字体 */
   .el-tree-node__label {
     width: 100% !important;
     min-width: 0 !important;
-    font-family: Consolas, monospace;
+    // font-family: Consolas, monospace;
+    // font-family: "Microsoft YaHei", "微软雅黑", Arial, sans-serif;
   }
 
   // 添加树形结构箭头颜色样式

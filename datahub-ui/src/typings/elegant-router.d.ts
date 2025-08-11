@@ -34,8 +34,7 @@ declare module "@elegant-router/types" {
     "403": "/403";
     "404": "/404";
     "500": "/500";
-    "data-governance": "/data-governance";
-    "data-governance_data-query": "/data-governance/data-query";
+    "data-query": "/data-query";
     "home": "/home";
     "iframe-page": "/iframe-page/:url";
     "login": "/login/:module(pwd-login)?";
@@ -93,7 +92,7 @@ declare module "@elegant-router/types" {
     | "403"
     | "404"
     | "500"
-    | "data-governance"
+    | "data-query"
     | "home"
     | "iframe-page"
     | "login"
@@ -122,7 +121,7 @@ declare module "@elegant-router/types" {
     | "500"
     | "iframe-page"
     | "login"
-    | "data-governance_data-query"
+    | "data-query"
     | "home"
     | "system-settings_datasource-management"
     | "user-management_role"

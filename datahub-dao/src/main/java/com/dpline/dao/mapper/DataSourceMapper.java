@@ -15,4 +15,7 @@ public interface DataSourceMapper extends GenericMapper<DataSource>{
 
     List<DataSource> queryDataSourceByUserId(@Param("userId") Long userId,
                                              @Param("type") String type);
+
+    List<DataSource> listDataSourceByNameAndUser(@Param("userId") Long id,
+                                                 @Param("name") String dsName);
 }

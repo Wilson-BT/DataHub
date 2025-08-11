@@ -119,6 +119,11 @@ export const useRouteStore = defineStore(SetupStoreId.Route, () => {
 
   /** auth routes */
   const authRoutes = shallowRef<ElegantConstRoute[]>([]);
+  
+  /** 获取认证路由列表 */
+  function getAuthRoutes(): ElegantConstRoute[] {
+    return authRoutes.value;
+  }
 
   function addAuthRoutes(routes: ElegantConstRoute[]) {
     const authRoutesMap = new Map<string, ElegantConstRoute>([]);
@@ -446,9 +451,9 @@ export const useRouteStore = defineStore(SetupStoreId.Route, () => {
     }
   }
 
-  async function onRouteSwitchWhenNotLoggedIn() {
+  // async function onRouteSwitchWhenNotLoggedIn() {
     // some global init logic if it does not need to be logged in
-  }
+  // }
 
   // /**
   //  * 刷新用户路由权限
@@ -492,7 +497,8 @@ export const useRouteStore = defineStore(SetupStoreId.Route, () => {
     getIsAuthRouteExist,
     getSelectedMenuKeyPath,
     onRouteSwitchWhenLoggedIn,
-    onRouteSwitchWhenNotLoggedIn,
-    userRoutePermissions
+    // onRouteSwitchWhenNotLoggedIn,
+    userRoutePermissions,
+    getAuthRoutes
   };
 });

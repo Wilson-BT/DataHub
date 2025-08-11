@@ -119,6 +119,16 @@ export function fetchGetPublicKey() {
   });
 }
 
+/**
+ * 刷新token
+ */
+export function fetchRefreshToken() {
+  return request<{ token: string }>({
+    url: '/refreshToken',
+    method: 'get'
+  });
+}
+
 
 
 /**

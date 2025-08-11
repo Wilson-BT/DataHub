@@ -211,7 +211,7 @@ import {
 import { format } from 'sql-formatter'
 import SqlCodeEditor from '@/components/common/sql-code-editor.vue'
 import HistoryNoteDialog from './history-note-dialog.vue'
-import { saveNote, getLatestNote, getNotesByTabIds, type NoteItem } from '@/service/api/data-query'
+import { saveNote, getLatestNote, getNotesByTabIds, closeSession, type NoteItem } from '@/service/api/data-query'
 import { useAuthStore } from '@/store/modules/auth'
 
 // ==================== Props 和 Emits 定义 ====================
@@ -598,10 +598,18 @@ const addNewTab = () => {
 }
 
 // 事件处理函数
-const closeTab = (tabId: string) => {
+const closeTab = async (tabId: string) => {
   if (props.tabs.length <= 1) {
     window.$message?.success('至少需要保留一个标签页')
     return
+  }
+
+  // 关闭标签页对应的session
+  try {
+    await closeSession(tabId)
+    console.log(`已释放标签页 ${tabId} 的session`)
+  } catch (error) {
+    console.warn(`释放标签页 ${tabId} 的session失败:`, error)
   }
 
   const tabIndex = props.tabs.findIndex(tab => tab.id === tabId)
@@ -695,11 +703,22 @@ const formatSql = () => {
   }
 }
 
-const stopExecution = () => {
+const stopExecution = async () => {
   if (!executing.value) return
 
-  executing.value = false
-  window.$message?.success('已停止执行')
+  try {
+    // 调用后端接口停止SQL执行
+    const { stopSqlExecution } = await import('@/service/api/data-query')
+    await stopSqlExecution(props.activeTab)
+    
+    executing.value = false
+    window.$message?.success('已停止执行')
+  } catch (error) {
+    console.error('停止SQL执行失败:', error)
+    // 即使后端调用失败，也重置前端状态
+    executing.value = false
+    window.$message?.warning('停止执行请求已发送，但可能需要等待当前查询完成')
+  }
 }
 
 const saveFile = async () => {
@@ -870,7 +889,7 @@ const getCurrentCatalogLabel = () => {
  */
 const handleCatalogCommand = (command: string) => {
   currentCatalog.value = command
-
+  emit('update:selected-catalog', command)
   // 保存到本地存储
   saveTabsToLocalStorage()
 }
