@@ -1,7 +1,9 @@
 package com.dpline.api.tablequery;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.dpline.common.Constants;
 import com.dpline.common.enums.DbType;
+import com.dpline.common.utils.PropertyUtils;
 import com.dpline.common.utils.SqlSplitter;
 import com.dpline.dao.entity.DataSource;
 import com.dpline.datasource.ConnectionParam;
@@ -15,9 +17,13 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
 
 public class TableQueryClose<T> {
 
@@ -85,11 +91,14 @@ public class TableQueryClose<T> {
         }
     }
 
-    public T executeDownload(DataSource dataSource, String sql, int limit, Function<JdbcResult, T> resultHandler) throws Exception {
+    public T executeDownload(String catalog,String database,DataSource dataSource, String sql,Function<JdbcResult, T> resultHandler) throws Exception {
         // limit 值,如果没有指定,则取默认值
-        List<String> sqlList = parseSql(sql, limit);
         // 获取数据库类型
         DbType dbType = DbType.valueOf(dataSource.getType());
+        List<String> sqlList = new ArrayList<>();
+        if(dbType.equals(DbType.STARROCKS)){
+            sqlList = StarRocksTableQuerySql.parseDownloadSql(catalog,database,sql);
+        }
         // 解析连接参数
         ConnectionParam connectionParam = DataSourceUtils.buildConnectionParams(dbType, dataSource.getConnectionParams());
         try(Connection connection = DataSourceClientProvider.getInstance().getConnection(dbType, connectionParam);
@@ -120,31 +129,4 @@ public class TableQueryClose<T> {
         }
     }
 
-    public List<String> parseSql(String sql, int limit) {
-        // 所有select 都加上limit
-        List<String> sqlList = SqlSplitter.splitSql(sql).stream().map(
-            sqlItem -> {
-                // 清理SQL语句前后的换行符、回车符、空格和分号
-                // 移除前后的换行符和回车符
-                sqlItem = sqlItem.trim().replaceAll("^[\n\r]+|[\n\r]+|[\n]+$", "");
-                // 我只想判断 select 语句结尾是否是 limit 数字，比如 limit 111 或者 limit 000,222 这两种方式
-                if (sqlItem.toLowerCase().startsWith("select") && !sqlItem.toLowerCase().contains("limit") && limit > 0) {
-                    sqlItem += " LIMIT " + limit;
-                }
-                // 
-                // 移除末尾的分号
-                if (sqlItem.endsWith(";")) {
-                    sqlItem = sqlItem.substring(0, sqlItem.length() - 1);
-                }
-                logger.debug("清理后的SQL: {}", sqlItem);
-                return sqlItem;
-            }
-        ).collect(Collectors.toList());
-        logger.info("执行SQL: {}", sqlList);
-        if (sqlList.isEmpty()){
-            logger.error("SQL语句不能为空");
-            throw new RuntimeException("SQL语句不能为空");
-        }
-        return sqlList;
-    }
 }

@@ -56,6 +56,14 @@ export function getDatabaseList(dataSourceId: string, catalog: string) {
   })
 }
 
+export function getDatabaseNameList(dataSourceId: string, catalog: string) {
+  return request({
+    url: '/dataQuery/getDatabaseNameList',
+    method: 'get',
+    params: { dataSourceId, catalog },
+  })
+}
+
 /**
  * 根据数据源、catalog、数据库获取表和视图列表
  * @param dataSourceId 数据源ID
@@ -251,6 +259,7 @@ export interface SqlQueryResult {
 export function executeSql(params: {
   dataSourceId: string
   catalog: string
+  database?: string
   sql: string
   limit?: number
   sessionId?: string
@@ -291,6 +300,7 @@ export function validateSql(params: {
 export function exportSqlResult(params: {
   dataSourceId: string  // 后端会将字符串转为Long
   catalog: string
+  database: string
   sql: string
   limit?: number
   fileName?: string     // 新增：导出文件名，对接后端/export接口的fileName字段
@@ -317,6 +327,7 @@ export function exportSqlResult(params: {
 export function searchTables(params: {
   dataSourceId: string  // 数据源ID
   keyword: string       // 搜索关键词
+  catalog?: string      // 可选的catalog参数，不传则搜索所有catalog
 }) {
   return request({
     url: '/dataQuery/searchTables',

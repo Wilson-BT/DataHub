@@ -184,9 +184,12 @@ const columnsWithWidth = computed(() => {
       } else if (char >= '\u4e00' && char <= '\u9fa5') {
         // 中文字符分配20个单位宽度
         flexWidth += 14
+      } else if (char >= '0' && char <= '9') {
+        // 其他字符(数字)分配7个单位宽度
+        flexWidth += 8
       } else {
-        // 其他字符(数字、符号等)分配7个单位宽度
-        flexWidth += 7
+        //符号等
+        flexWidth += 5
       }
     }
     
@@ -239,7 +242,7 @@ const columnsWithWidth = computed(() => {
     let maxContentWidth = 0
     
     // 采样数据行数
-    const sampleSize = Math.min(props.data.length, 100) // 最多取前100行
+    const sampleSize = Math.min(props.data.length, 80) // 最多取前50行
     
     // 遍历采样数据计算最大宽度
     for (let i = 0; i < sampleSize; i++) {

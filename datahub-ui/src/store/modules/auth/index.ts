@@ -34,6 +34,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     userId: '',
     roleId: 0,
     roleName: '',
+    roleType: '',
     userName: '',
     roles: [],
     buttons: []
@@ -43,7 +44,11 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
   const isStaticSuper = computed(() => {
     const { VITE_AUTH_ROUTE_MODE } = import.meta.env;
 
-    return VITE_AUTH_ROUTE_MODE === 'static' && userInfo.roleName === 'ADMIN';
+    return VITE_AUTH_ROUTE_MODE === 'static' && userInfo.roleType === 'ADMIN';
+  });
+
+  const isAdmin = computed(() => {
+    return userInfo.roleType === 'ADMIN';
   });
 
   /** Is login */
@@ -119,7 +124,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     startLoading();
 
     const processedPassword = password;
-    
+
     // RSA加密密码（需要安装jsencrypt后启用）
     // if (loginRSA) {
     //   try {
@@ -204,6 +209,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
         phone: info.phone || '',
         roleId: info.roleId || 0,
         roleName: info.roleName || '',
+        roleType: info.roleType || '',
         // 根据角色ID设置角色，如果是1则为admin角色
         roles: isAdmin ? ['admin'] : ['user'],
         // 默认按钮权限
@@ -247,7 +253,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
       console.warn('[DataHub认证] ⚠️ Sessions 清理失败:', error);
       // 即使清理失败也继续退出登录流程
     }
-    
+
     // 执行正常的退出登录流程
     await resetStore();
   }
@@ -256,6 +262,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
     token,
     userInfo,
     isStaticSuper,
+    isAdmin,
     isLogin,
     loginLoading,
     resetStore,

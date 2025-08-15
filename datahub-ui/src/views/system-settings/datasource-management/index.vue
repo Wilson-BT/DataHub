@@ -14,7 +14,12 @@
           <ElCol :span="12">
             <ElSpace>
               <ElButton :icon="Plus" type="primary" @click="handleAdd">添加数据源</ElButton>
-              <ElButton :icon="Delete" type="danger" @click="handleBatchDelete">批量删除</ElButton>
+              <ElButton
+                :icon="Delete"
+                type="danger"
+                :disabled="!authStore.isAdmin"
+                @click="handleBatchDelete"
+              >批量删除</ElButton>
             </ElSpace>
           </ElCol>
           <ElCol :span="12">
@@ -73,12 +78,13 @@
         <ElTableColumn align="center" label="操作" min-width="100">
           <template #default="{ row }">
             <div class="action-buttons">
-              <ElTooltip content="编辑数据源" placement="top">
+              <ElTooltip :content="canEdit(row) ? '编辑数据源' : '无编辑权限'" placement="top">
                 <ElButton
                   :icon="Edit"
                   type="primary"
                   size="small"
                   circle
+                  :disabled="!canEdit(row)"
                   @click="handleEdit(row)"
                 />
               </ElTooltip>
@@ -88,6 +94,7 @@
                   type="success"
                   size="small"
                   circle
+                  :disabled="!canEdit(row)"
                   @click="handleAuthorization(row)"
                 />
               </ElTooltip>
@@ -106,6 +113,7 @@
                   type="danger"
                   size="small"
                   circle
+                  :disabled="!canEdit(row)"
                   @click="handleDelete(row)"
                 />
               </ElTooltip>
@@ -149,17 +157,19 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, computed } from 'vue';
 import {
   DataBoard,
-  Plus,
   Delete,
-  Search,
   Edit,
   Key,
-  Link
+  Link,
+  Plus,
+  Search
 } from '@element-plus/icons-vue';
-import { getList, doDelete, DataSourceInfo, doTest } from '@/service/api/datasource';
+import { doDelete, doTest, getList } from '@/service/api/datasource';
+import type { DataSourceInfo } from '@/service/api/datasource';
+import { useAuthStore } from '@/store/modules/auth';
 import DataSourceEditDialog from './components/data-source-edit-dialog.vue';
 import DataSourceAuthorizationDialog from './components/data-source-authorization-dialog.vue';
 
@@ -177,6 +187,10 @@ interface DataSourceType extends DataSourceInfo {
   };
 }
 
+// 获取用户权限信息
+const authStore = useAuthStore();
+const currentUserId = computed(() => authStore.userInfo.id);
+
 // 响应式数据
 const tableRef = ref();
 const editDialogRef = ref();
@@ -184,6 +198,12 @@ const list = ref<DataSourceType[]>([]);
 const listLoading = ref(false);
 const total = ref(0);
 const selectRows = ref<DataSourceType[]>([]);
+
+const canEdit = (row: DataSourceType) => {
+  // 如果是管理员或者是数据源创建者，则可以编辑
+  // 如果没有创建者ID，默认允许编辑
+  return authStore.isAdmin || Number(row.createUser) === currentUserId.value;
+};
 
 // 查询表单
 const queryForm = reactive({
@@ -486,6 +506,28 @@ onMounted(() => {
 .action-buttons .el-button--danger:hover {
   background-color: var(--el-color-danger-light-3) !important;
   border-color: var(--el-color-danger-light-3) !important;
+}
+
+/* 禁用状态 */
+.action-buttons .el-button--primary.is-disabled {
+  background-color: var(--el-color-primary-light-5) !important;
+  border-color: var(--el-color-primary-light-5) !important;
+}
+
+.action-buttons .el-button--success.is-disabled {
+  background-color: var(--el-color-success-light-5) !important;
+  border-color: var(--el-color-success-light-5) !important;
+}
+
+.action-buttons .el-button--danger.is-disabled {
+  background-color: var(--el-color-danger-light-5) !important;
+  border-color: var(--el-color-danger-light-5) !important;
+}
+
+/* 禁用状态 */
+.action-buttons .el-button.is-disabled {
+  opacity: 0.6 !important;
+  cursor: not-allowed !important;
 }
 
 :deep(.el-table) {

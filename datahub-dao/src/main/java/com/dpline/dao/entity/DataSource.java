@@ -22,5 +22,8 @@ public class DataSource extends GenericModel {
     @TableField(value = "origin_params")
     private String originParams;
 
+    @TableField(value = "create_user")
+    private Long createUser;
+
 
 }

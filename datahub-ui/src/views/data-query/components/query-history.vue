@@ -54,6 +54,7 @@
             <el-table-column prop="dataSourceLabel" label="数据源名称" width="150" />
             <el-table-column prop="dataSourceId" label="数据源ID" width="150" />
             <el-table-column prop="catalog" label="Catalog" width="160" />
+            <el-table-column prop="database" label="Database" width="160" />
             <el-table-column prop="limit" label="Limit" width="80" />
             <el-table-column prop="status" label="状态" width="100">
               <template #default="scope">
@@ -163,6 +164,7 @@ export interface QueryHistoryRecord {
   dataSourceId: string     // 数据源ID
   dataSourceLabel: string  // 数据源名称
   catalog: string          // Catalog名称
+  database: string         // Database名称
   sql: string              // 执行的SQL语句
   limit: number            // 查询限制条数
   status: 'SUCCESS' | 'FAILED' // 执行状态

@@ -10,7 +10,8 @@
         ${alias}.connection_params,
         ${alias}.origin_params,
         ${alias}.create_time,
-        ${alias}.update_time
+        ${alias}.update_time,
+        ${alias}.create_user
     </sql>
     <select id="checkIsExistsSameName" resultType="integer">
         select

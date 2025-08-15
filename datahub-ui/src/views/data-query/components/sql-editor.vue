@@ -111,7 +111,7 @@
       <div class="toolbar-right">
         <!-- Catalog选择器 -->
         <el-tooltip
-          content="CatalogName选择器"
+          content="Catalog选择"
           placement="top"
           effect="light"
           :enterable="false"
@@ -131,6 +131,36 @@
                   :key="item.value"
                   :command="item.value"
                   :class="{ 'is-active': currentCatalog === item.value }"
+                >
+                  {{ item.label }}
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </el-tooltip>
+
+        <!-- Database选择器 -->
+        <el-tooltip
+          content="数据库筛选器"
+          placement="top"
+          effect="light"
+          :enterable="false"
+          :show-after="300"
+        >
+          <el-dropdown trigger="click" placement="bottom" @command="handleDatabaseCommand">
+            <div class="catalog-select-box">
+              <span class="catalog-select-label">{{ getCurrentDatabaseLabel() }}</span>
+              <el-icon class="el-icon--right">
+                <arrow-down />
+              </el-icon>
+            </div>
+            <template #dropdown>
+              <el-dropdown-menu class="catalog-dropdown-menu">
+                <el-dropdown-item
+                  v-for="item in databaseListOptions"
+                  :key="item.value"
+                  :command="item.value"
+                  :class="{ 'is-active': currentDatabase === item.value }"
                 >
                   {{ item.label }}
                 </el-dropdown-item>
@@ -211,7 +241,7 @@ import {
 import { format } from 'sql-formatter'
 import SqlCodeEditor from '@/components/common/sql-code-editor.vue'
 import HistoryNoteDialog from './history-note-dialog.vue'
-import { saveNote, getLatestNote, getNotesByTabIds, closeSession, type NoteItem } from '@/service/api/data-query'
+import { saveNote, getLatestNote, getNotesByTabIds, closeSession, getDatabaseNameList, type NoteItem } from '@/service/api/data-query'
 import { useAuthStore } from '@/store/modules/auth'
 
 // ==================== Props 和 Emits 定义 ====================
@@ -223,7 +253,9 @@ interface Props {
   currentLine?: number
   dataSourceId?: string
   catalogList?: Array<{ label: string; value: string }>
+  // dbNameList?: Array<{ label: string; value: string }>
   selectedCatalog?: string
+  selectedDatabase?: string
   limit?: number
 }
 
@@ -235,6 +267,7 @@ const props = withDefaults(defineProps<Props>(), {
   currentLine: 1,
   dataSourceId: '',
   catalogList: () => [],
+  // dbNameList: () => [],
   selectedCatalog: '',
   limit: 100
 })
@@ -243,6 +276,7 @@ const emit = defineEmits<{
   'update:tabs': [tabs: TabItem[]]
   'update:activeTab': [activeTab: string]
   'update:selected-catalog': [catalog: string]
+  'update:selected-database': [database: string]
   'update:limit': [limit: number]
   'execute-sql': [sql: string, limit: number]
   'toggle-history': []
@@ -275,12 +309,14 @@ interface UserDataSourceTabs {
   activeTabId: string
   tabs: TabStorageItem[]
   catalog?: string
+  database?: string
   limit?: number
 }
 
 // ==================== 响应式状态 ====================
-// 当前选中的catalog和limit
+// 当前选中的catalog、database和limit
 const currentCatalog = ref(props.selectedCatalog || '')
+const currentDatabase = ref('')
 const currentLimit = ref(props.limit || 100)
 const currentLine = ref(props.currentLine || 1)
 const executing = ref(props.executing || false)
@@ -292,6 +328,9 @@ const limitOptions = [100, 500, 1000]
 const catalogListOptions = computed(() => {
   return props.catalogList
 })
+
+// database列表选项
+const databaseListOptions = ref<Array<{ label: string; value: string }>>([])
 
 // 标签重命名相关状态
 const editingTabId = ref<string | null>(null)
@@ -395,6 +434,7 @@ const resetLocalStorageWithValidTabs = (validTabIds: string[]) => {
       activeTabId: newActiveTabId,
       tabs: validTabs,
       catalog: savedData?.catalog || currentCatalog.value,
+      database: savedData?.database || currentDatabase.value,
       limit: savedData?.limit || currentLimit.value
     }
 
@@ -884,12 +924,23 @@ const getCurrentCatalogLabel = () => {
 }
 
 /**
- * 处理Catalog下拉菜单选择命令
- * @param command 选中的Catalog值
+ * 获取当前选中的Database标签
+ * @returns 当前选中的Database标签
  */
-const handleCatalogCommand = (command: string) => {
-  currentCatalog.value = command
-  emit('update:selected-catalog', command)
+const getCurrentDatabaseLabel = () => {
+  const selectedOption = databaseListOptions.value?.find(
+    option => option.value === currentDatabase.value
+  )
+  return selectedOption ? selectedOption.label : '请选择Database'
+}
+
+/**
+ * 处理Database下拉菜单选择命令
+ * @param command 选中的Database值
+ */
+const handleDatabaseCommand = (command: string) => {
+  currentDatabase.value = command
+  emit('update:selected-database', command)
   // 保存到本地存储
   saveTabsToLocalStorage()
 }
@@ -933,6 +984,7 @@ const saveTabsToLocalStorage = () => {
       activeTabId: props.activeTab,
       tabs: tabsToStore,
       catalog: currentCatalog.value,
+      database: currentDatabase.value,
       limit: currentLimit.value
     }
 
@@ -1080,6 +1132,22 @@ const loadUIStateFromLocalStorage = () => {
   }
 }
 
+const handleCatalogCommand = async (command: string) => {
+  currentCatalog.value = command
+  emit('update:selected-catalog', command)
+  
+  // 清空当前database选择
+  currentDatabase.value = ''
+  databaseListOptions.value = []
+  
+  // 如果选择了catalog，自动查询database列表
+  if (command && props.dataSourceId) {
+    await initDatabaseList(command, props.dataSourceId);
+  }
+  
+  // 保存到本地存储
+  saveTabsToLocalStorage()
+}
 // 切换查询历史显示/隐藏函数
 const toggleQueryHistory = () => {
   emit('toggle-history')
@@ -1097,16 +1165,70 @@ watch(() => props.activeTab, () => {
 })
 
 // 监听selectedCatalog变化
-watch(() => props.selectedCatalog, (newCatalog) => {
+watch([() => props.selectedCatalog, () => props.dataSourceId], ([newCatalog, newDataSourceId], [oldCatalog, oldDataSourceId]) => {
   if (newCatalog) {
     currentCatalog.value = newCatalog
   }
-})
+  if (newCatalog && newDataSourceId) {
+    // 如果catalog发生了变化，清空当前database选择
+    if (newCatalog !== oldCatalog) {
+      currentDatabase.value = ''
+      databaseListOptions.value = []
+    }
+    console.log("开始初始化数据库列表:", newCatalog, newDataSourceId)
+    initDatabaseList(newCatalog, newDataSourceId)
+  }
+}, { immediate: true })
 
 // 监听历史笔记弹窗关闭
 watch(() => historyDialogVisible.value, (visible) => {
   // 弹窗关闭时的处理逻辑可以在这里添加
 })
+
+/**
+ * 初始化数据库列表
+ * @param catalog 选中的Catalog
+ * @param dataSourceId 数据源ID
+ */
+const initDatabaseList = async (catalog: string, dataSourceId: string) => {
+  console.log('开始初始化database')
+  if (!catalog || !dataSourceId) return;
+  
+  try {
+    console.log('初始化数据库列表, dataSourceId:', dataSourceId, 'catalog:', catalog);
+    const { data, error } = await getDatabaseNameList(dataSourceId, catalog);
+    
+    if (error) {
+      console.error('获取数据库列表失败:', error);
+      window.$message?.error(`获取数据库列表失败: ${error.message}`);
+      return;
+    }
+    
+    console.log('获取到的数据库列表:', data);
+    
+    if (data && data.length > 0) {
+      // 转换为下拉选项格式
+      databaseListOptions.value = data.filter(dbName => dbName !== '_statistics_').map(dbName => ({
+        label: dbName,
+        value: dbName
+      }));
+      
+      console.log('转换后的数据库选项:', databaseListOptions.value);
+      
+      // 默认选中第一个database，如果没有已选中的database
+      if (!currentDatabase.value) {
+        currentDatabase.value = databaseListOptions.value[0].value;
+        emit('update:selected-database', currentDatabase.value);
+        console.log('默认选中的数据库:', currentDatabase.value);
+      }
+    } else {
+      console.warn('获取到的数据库列表为空');
+    }
+  } catch (error) {
+    console.error('获取数据库列表失败:', error);
+    window.$message?.error('获取数据库列表失败');
+  }
+};
 
 // 组件挂载
 onMounted(() => {
@@ -1115,6 +1237,12 @@ onMounted(() => {
   loadUIStateFromLocalStorage()
   // 添加页面卸载事件监听器，保存编辑器内容
   window.addEventListener('beforeunload', saveTabsToLocalStorage)
+  console.log("selectedCatalog:",props.selectedCatalog)
+  console.log("dataSourceId:",props.dataSourceId)
+  // 如果已有selectedCatalog和dataSourceId，初始化数据库列表
+  if (props.selectedCatalog && props.dataSourceId) {
+    initDatabaseList(props.selectedCatalog, props.dataSourceId)
+  }
 })
 
 // 监听数据源变化，智能初始化标签页
@@ -1375,7 +1503,7 @@ defineExpose({
       background: #f5f7fa;
     }
 
-    .catalog-select-label, .limit-select-label {
+    .catalog-select-label,.database-select-label, .limit-select-label {
       flex: 1;
       overflow: hidden;
       text-overflow: ellipsis;

@@ -61,10 +61,6 @@
         </div>
       </div>
       <!-- 搜索提示信息 -->
-      <div class="search-tip" v-if="searchKeyword">
-        <el-icon><InfoFilled /></el-icon>
-        <span>仅搜索已展开的数据库中的表和视图 (已加载 {{ getLoadedDatabaseCount() }} 个数据库)</span>
-      </div>
     </div>
 
     <!-- 树形结构内容区 -->
@@ -185,6 +181,7 @@ import {
   getCatalogList as fetchCatalogList,
   getDatabaseList,
   getTablesAndViews,
+  searchTables,
   type TreeNode
 } from '@/service/api/data-query'
 import { getDataSourceList, type DataSourceInfo } from '@/service/api/datasource'
@@ -266,9 +263,8 @@ const filteredTreeData = computed(() => {
   // 只在搜索模式下返回搜索结果，否则返回原始树数据
   if (isSearchMode.value) {
     return searchResults.value
-  } else {
-    return treeData.value
-  }
+  } 
+  return treeData.value
 })
 
 // 当treeData变化时，保存原始树形结构
@@ -279,19 +275,19 @@ watch(() => treeData.value, (newData) => {
   }
 }, { deep: true })
 
-/**
- * 获取已加载的数据库数量
- */
-const getLoadedDatabaseCount = (): number => {
-  let count = 0
-  nodeDataCache.value.forEach((value, key) => {
-    if (key.startsWith('database_')) {
-      count++
-    }
-  })
-  console.log('已加载的数据库数量:', count, '缓存键:', Array.from(nodeDataCache.value.keys()).filter(k => k.startsWith('database_')))
-  return count
-}
+// /**
+//  * 获取已加载的数据库数量
+//  */
+// const getLoadedDatabaseCount = (): number => {
+//   let count = 0
+//   nodeDataCache.value.forEach((value, key) => {
+//     if (key.startsWith('database_')) {
+//       count++
+//     }
+//   })
+//   console.log('已加载的数据库数量:', count, '缓存键:', Array.from(nodeDataCache.value.keys()).filter(k => k.startsWith('database_')))
+//   return count
+// }
 
 /**
  * 统计搜索结果中匹配的表和视图数量
@@ -340,6 +336,49 @@ const debugSearchInCache = (keyword: string): TreeNode[] => {
   })
 
   return results
+}
+
+// ==================== 懒加载相关方法 ====================
+/**
+ * 初始化加载catalog列表
+ *
+ * 该方法的工作原理：
+ * 1. 首先检查是否已选择数据源(selectedDataSourceId)，如果没有选择则清空树数据并返回
+ * 2. 如果选择了数据源，则调用fetchCatalogList API获取该数据源下的所有catalog
+ * 3. 请求成功后，将返回的catalog数据设置为树的根节点数据(treeData)
+ * 4. 同时通过emit触发'catalog-list-change'事件，将catalog列表传递给父组件
+ *    这使父组件(如dataQuery/index.vue)能够获取到catalog列表并更新相关UI组件
+ * 5. 如果请求失败，捕获错误并显示错误消息，同时清空树数据
+ *
+ * 这是树形结构的第一层数据加载，后续的数据库和表将通过懒加载方式获取
+ */
+const loadCatalogList = async () => {
+  if (!selectedDataSourceId.value) {
+    treeData.value = []
+    originalTreeData.value = []
+    return;
+  }
+
+  try {
+    const response = await fetchCatalogList(Number(selectedDataSourceId.value))
+    if (response && response.data) {
+      treeData.value = response.data
+      console.log('Catalog列表加载成功', response.data)
+
+      // 如果不是搜索模式，保存原始树形结构
+      if (!isSearchMode.value) {
+        originalTreeData.value = treeData.value
+      }
+
+      // 触发catalog列表变化事件，将catalog列表传递给父组件
+      emit('catalog-list-change', response.data)
+    }
+  } catch (error) {
+    console.error('加载Catalog列表失败:', error)
+    window.$message?.error('加载Catalog列表失败')
+    treeData.value = []
+    originalTreeData.value = []
+  }
 }
 
 /**
@@ -431,10 +470,9 @@ const handleSearch = async () => {
     // 恢复原始树形结构
     if (originalTreeData.value.length > 0) {
       treeData.value = JSON.parse(JSON.stringify(originalTreeData.value))
-    } else {
-      // 如果没有保存的原始树，则重新加载
-      await loadCatalogList()
     }
+    // 如果没有保存的原始树，则重新加载
+    await loadCatalogList()
     return
   }
 
@@ -444,39 +482,36 @@ const handleSearch = async () => {
     return
   }
 
-  // 执行本地搜索
+  // 检查是否选择了数据源
+  if (!selectedDataSourceId.value) {
+    window.$message?.warning('请先选择数据源')
+    return
+  }
+
+  // 执行全局搜索（在所有catalog下的所有database中搜索）
   isSearchMode.value = true
   loading.value = true
 
   try {
-    // 构建完整的树形结构（包含所有已加载的数据）
-    const completeTree = buildCompleteTreeData()
-    console.log('构建的完整树形结构:', completeTree)
-    console.log('当前缓存数据:', Array.from(nodeDataCache.value.entries()))
+    console.log('开始全局搜索，数据源:', selectedDataSourceId.value, '关键词:', searchKeyword.value)
+    
+    // 调用后端API进行全局搜索，不指定catalog参数，搜索所有catalog
+    const { data: searchResult } = await searchTables({
+      dataSourceId: selectedDataSourceId.value,
+      keyword: searchKeyword.value
+    })
 
-    // 在完整树形结构中搜索
-    const searchResult = searchInTree(completeTree, searchKeyword.value)
-
-    // 调试：直接搜索缓存
-    // const debugResults = debugSearchInCache(searchKeyword.value)
-    // console.log('调试搜索结果:', debugResults)
-
-    if (searchResult.length === 0) {
-      const loadedCount = getLoadedDatabaseCount()
-      if (loadedCount === 0) {
-        window.$message?.info('请先展开一些数据库以加载表和视图数据')
-      } else {
-        window.$message?.info(`在已加载的 ${loadedCount} 个数据库中未找到匹配的表名或视图名`)
-      }
+    if (!searchResult || searchResult.length === 0) {
+      window.$message?.info(`未找到匹配的表名或视图名`)
       searchResults.value = []
     } else {
       searchResults.value = searchResult
-      console.log('本地搜索成功，找到匹配项:', searchResult)
+      console.log('全局搜索成功，找到匹配项:', searchResult)
       window.$message?.success(`找到 ${countMatchedTables(searchResult)} 个匹配的表/视图`)
     }
   } catch (error) {
-    console.error('本地搜索失败:', error)
-    window.$message?.error('搜索失败')
+    console.error('全局搜索失败:', error)
+    window.$message?.error(`搜索失败: ${error instanceof Error ? error.message : '未知错误'}`)
     searchResults.value = []
   } finally {
     loading.value = false
@@ -484,7 +519,7 @@ const handleSearch = async () => {
 }
 
 // 搜索清空事件处理
-const handleSearchClear = () => {
+const handleSearchClear = async () => {
   console.log('搜索框已清空，恢复原始树形结构')
   isSearchMode.value = false
   searchResults.value = []
@@ -495,7 +530,7 @@ const handleSearchClear = () => {
     console.log('恢复原始树形结构成功')
   } else {
     console.log('没有保存的原始树形结构，重新加载catalog列表')
-    loadCatalogList()
+    await loadCatalogList()
   }
 }
 // ==================== 数据源相关方法 ====================
@@ -534,48 +569,7 @@ const handleDataSourceChange = async (datasourceId: string) => {
   // 注意：不在这里调用loadTreeData()，让watch监听器来处理，避免重复请求
 }
 
-// ==================== 懒加载相关方法 ====================
-/**
- * 初始化加载catalog列表
- *
- * 该方法的工作原理：
- * 1. 首先检查是否已选择数据源(selectedDataSourceId)，如果没有选择则清空树数据并返回
- * 2. 如果选择了数据源，则调用fetchCatalogList API获取该数据源下的所有catalog
- * 3. 请求成功后，将返回的catalog数据设置为树的根节点数据(treeData)
- * 4. 同时通过emit触发'catalog-list-change'事件，将catalog列表传递给父组件
- *    这使父组件(如dataQuery/index.vue)能够获取到catalog列表并更新相关UI组件
- * 5. 如果请求失败，捕获错误并显示错误消息，同时清空树数据
- *
- * 这是树形结构的第一层数据加载，后续的数据库和表将通过懒加载方式获取
- */
-const loadCatalogList = async () => {
-  if (!selectedDataSourceId.value) {
-    treeData.value = []
-    originalTreeData.value = []
-    return;
-  }
 
-  try {
-    const response = await fetchCatalogList(Number(selectedDataSourceId.value))
-    if (response && response.data) {
-      treeData.value = response.data
-      console.log('Catalog列表加载成功', response.data)
-
-      // 如果不是搜索模式，保存原始树形结构
-      if (!isSearchMode.value) {
-        originalTreeData.value = treeData.value
-      }
-
-      // 触发catalog列表变化事件，将catalog列表传递给父组件
-      emit('catalog-list-change', response.data)
-    }
-  } catch (error) {
-    console.error('加载Catalog列表失败:', error)
-    window.$message?.error('加载Catalog列表失败')
-    treeData.value = []
-    originalTreeData.value = []
-  }
-}
 
 // ==================== 事件处理方法 ====================
 /**
@@ -895,8 +889,8 @@ const getCatalogList = () => {
 const getDataSourceLabel = (dataSourceId: string): string | null => {
   if (!dataSourceId) return null
 
-  const source = dataSourceList.value.find(source => source.id === dataSourceId)
-  return source ? source.name : null
+  const dataSource = dataSourceList.value.find(item => item.id === dataSourceId)
+  return dataSource ? dataSource.name : null
 }
 
 // 暴露组件方法给父组件

@@ -79,6 +79,7 @@ public class DataSourceServiceImpl implements DataSourceService {
         dataSource.setType(dataSourceParam.getType().name());
         dataSource.setConnectionParams(JSONUtils.toJsonString(connectionParam));
         dataSource.setOriginParams(JSONUtils.toJsonString(dataSourceParam));
+        dataSource.setCreateUser(ContextUtils.getUserId());
         try {
             dataSourceMapper.insert(dataSource);
             return Result.success(StatusEnum.SUCCESS);

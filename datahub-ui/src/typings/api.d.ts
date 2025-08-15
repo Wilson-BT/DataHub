@@ -69,6 +69,7 @@ declare namespace Api {
       roles: string[];
       roleId: number;
       roleName: string;
+      roleType: string;
       buttons: string[];
       permissions?: string[];
       createTime?: string;

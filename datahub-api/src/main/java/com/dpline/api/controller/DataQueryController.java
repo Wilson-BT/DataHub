@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletResponse;
+
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 
@@ -199,6 +201,17 @@ public class DataQueryController {
         return dataQueryService.getDatabaseList(dataSourceId, catalog);
     }
 
+
+    @GetMapping("/getDatabaseNameList")
+    @AccessLogAnnotation()
+    public Result<List<String>> getDatabaseNameList(@RequestParam("dataSourceId") Long dataSourceId,
+                                         @RequestParam("catalog") String catalog) throws ExecutionException {
+        if (Asserts.isNull(dataSourceId) || StringUtils.isBlank(catalog)) {
+            return Result.error(com.dpline.api.enums.StatusEnum.SELECT_EXCEPTION);
+        }
+        return dataQueryService.getDatabaseNameList(dataSourceId, catalog);
+    }
+
     @GetMapping("/getTablesAndViews")
     @AccessLogAnnotation()
     public Result<Object> getTablesAndViews(@RequestParam("dataSourceId") Long dataSourceId,
@@ -313,12 +326,13 @@ public class DataQueryController {
     @GetMapping("/searchTables")
     @AccessLogAnnotation()
     public Result<Object> searchTables(@RequestParam("dataSourceId") Long dataSourceId,
+                                      @RequestParam(value = "catalog", required = false) String catalog,
                                       @RequestParam("keyword") String keyword) throws ExecutionException {
         if (Asserts.isNull(dataSourceId) || StringUtils.isBlank(keyword)) {
             return Result.error(StatusEnum.SELECT_EXCEPTION);
         }
         
-        return dataQueryService.searchTables(dataSourceId, keyword);
+        return dataQueryService.searchTables(dataSourceId,catalog,keyword);
     }
 
     /**

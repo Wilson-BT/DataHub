@@ -31,7 +31,9 @@
                     @execute-sql="handleExecuteSql"
                     :catalog-list="catalogList"
                     :selected-catalog="selectedCatalog"
+                    :selected-database="selectedDatabase"
                     @update:selected-catalog="handleCatalogSelect"
+                    @update:selected-database="handleDatabaseSelect"
                     :limit="getQueryLimit()"
                     @update:limit="setQueryLimit"
                     @toggle-history="showQueryHistory"
@@ -223,8 +225,9 @@ const setQueryLimit = (limit: number): void => {
 // ==================== catalog数据管理 ====================
 // Catalog列表，用于SQL编辑器的下拉菜单
 const catalogList = ref<{label: string, value: string}[]>([])
-// 当前选中的catalog
+// 当前选中的catalog和database
 const selectedCatalog = ref('')
+const selectedDatabase = ref('')
 // 组件引用
 const databaseTreeRef = ref()
 const sqlEditorRef = ref()
@@ -348,6 +351,7 @@ const handleExecuteSql = async (sql: string, limit: number) => {
     const response = await executeSql({
       dataSourceId,
       catalog: selectedCatalog.value,
+      database: selectedDatabase.value,
       sql,
       limit,
       sessionId: activeTab.value
@@ -365,7 +369,7 @@ const handleExecuteSql = async (sql: string, limit: number) => {
       console.log('处理后的查询结果:', currentResult)
 
       // 添加查询记录到历史
-      addQueryToHistory(sql, currentResult, selectedCatalog.value, limit)
+      addQueryToHistory(sql, currentResult, selectedCatalog.value, selectedDatabase.value, limit)
 
       // 如果当前处于历史记录视图，切换回查询结果视图
       if (getCurrentHistoryState()) {
@@ -483,22 +487,24 @@ const handleExportLatestHistory = async () => {
 
   try {
     // 显示加载提示
-    // $baseMessage('正在导出SQL全量结果，请稍候...', 'info')
+    window.$message?.info('正在导出SQL全量结果，请稍候...')
 
     // 生成文件名，使用当地时区
     const timestamp = generateLocalTimestamp()
     const defaultFileName = `query_result_${timestamp}`
 
-    // 调用后端导出接口，使用与executeSql相同的参数结构，添加fileName和fileType参数
+    // 调用后端导出接口，使用合理的参数
     const response = await exportSqlResult({
       dataSourceId: latestRecord.dataSourceId,
       catalog: latestRecord.catalog,
+      database: latestRecord.database || '', // 确保database不为undefined
       sql: latestRecord.sql,
       limit: 1000000, // 设置一个很大的限制，使其导出全量数据
       fileName: defaultFileName, // 添加文件名参数，不包含扩展名，让后端根据类型添加
       fileType: 'CSV', // 指定导出类型为CSV，对应后端FileType.CSV枚举
       sessionId: activeTab.value // 使用当前活动的tabId作为sessionId
     })
+
     console.log('导出响应:', response)
 
     // 现在使用修改后的request拦截器，应该能获取到完整的响应对象
@@ -517,6 +523,7 @@ const handleExportLatestHistory = async () => {
       const matches = filenameRegex.exec(contentDisposition)
       if (matches != null && matches[1]) {
         filename = matches[1].replace(/['"]/g, '')
+        console.log('从响应头获取的文件名:', filename)
       }
     }
 
@@ -562,7 +569,7 @@ const handleExportLatestHistory = async () => {
     document.body.removeChild(downloadLink)
     URL.revokeObjectURL(downloadLink.href)
 
-    window.$message?.success('数据已成功导出')
+    window.$message?.success(`数据已成功导出到文件: ${filename}`)
 
   } catch (error) {
     console.error('导出全量数据失败:', error)
@@ -614,7 +621,14 @@ const handleCatalogListChange = (catalogs: any[]) => {
  */
 const handleCatalogSelect = (catalog: string) => {
   selectedCatalog.value = catalog
+  // 切换catalog时清空database选择
+  selectedDatabase.value = ''
   console.log('已选择Catalog:', catalog)
+}
+
+const handleDatabaseSelect = (database: string) => {
+  selectedDatabase.value = database
+  console.log('已选择Database:', database)
 }
 
 // 监听标签页数组长度变化
@@ -838,7 +852,7 @@ const loadQueryHistoryFromLocalStorage = () => {
 /**
  * 添加查询记录到历史
  */
-const addQueryToHistory = (sql: string, result: QueryResultData, catalog: string, limit: number) => {
+const addQueryToHistory = (sql: string, result: QueryResultData, catalog: string, database: string, limit: number) => {
   // 确保SQL不为空
   if (!sql.trim()) return
 
@@ -862,6 +876,7 @@ const addQueryToHistory = (sql: string, result: QueryResultData, catalog: string
     dataSourceId,
     dataSourceLabel,
     catalog,
+    database,
     sql,
     limit,
     status: result.status as 'SUCCESS' | 'FAILED',

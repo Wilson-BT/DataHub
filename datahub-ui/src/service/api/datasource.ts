@@ -21,6 +21,7 @@ export interface DataSourceInfo {
     jdbcUrl: string;
     driverClassName: string;
   };
+  createUser: number;
 }
 
 /**
@@ -168,4 +169,4 @@ export function saveDataSourceAuthorization(data: { dataSourceId: number, userId
     },
     data,
   });
-} 
+}

@@ -47,17 +47,11 @@ import com.dpline.datasource.provider.DataSourceClientProvider;
 import com.dpline.datasource.util.DataSourceUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.transaction.annotation.Transactional;
-
 import javax.servlet.http.HttpServletResponse;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
-import java.sql.SQLException;
-import java.util.ArrayList;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.Collections;
-import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Function;
@@ -157,7 +151,7 @@ public class DataQueryServiceImpl implements DataQueryService {
         // 如果数据库不为空，设置当前使用的数据库
         List<String> executeSql = null;
         if (dataSource.getType().equalsIgnoreCase(DbType.STARROCKS.name()) && StringUtils.isNotBlank(catalog)) {
-            executeSql = StarRocksTableQuerySql.getWholeSql(catalog,"", sql,limit);
+            executeSql = StarRocksTableQuerySql.parseSql(catalog,"", sql,limit);
         }
         // 使用已存在的工具类执行查询
         TableQueryClose<SqlQueryResult> sqlExecutor = new TableQueryClose<>();
@@ -228,7 +222,7 @@ public class DataQueryServiceImpl implements DataQueryService {
         // 如果数据库不为空，设置当前使用的数据库
         List<String> executeSql = null;
         if (dataSource.getType().equalsIgnoreCase(DbType.STARROCKS.name()) && StringUtils.isNotBlank(sqlExecuteRequest.getCatalog())) {
-            executeSql = StarRocksTableQuerySql.getWholeSql(sqlExecuteRequest.getCatalog(),"",sqlExecuteRequest.getSql(),sqlExecuteRequest.getLimit());
+            executeSql = StarRocksTableQuerySql.parseSql(sqlExecuteRequest.getCatalog(), sqlExecuteRequest.getDatabase(),sqlExecuteRequest.getSql(),sqlExecuteRequest.getLimit());
         }
         // 使用已存在的工具类执行查询
         TableQueryNoClose<SqlQueryResult> sqlExecutor = new TableQueryNoClose<>();
@@ -693,6 +687,70 @@ public class DataQueryServiceImpl implements DataQueryService {
     }
 
     /**
+     * 查询数据库列表
+     */
+    public Result<List<String>> getDatabaseNameList(Long dataSourceId, String catalog) throws ExecutionException {
+        try {
+            // 参数校验
+            if (Asserts.isNull(dataSourceId)) {
+                logger.error("数据源ID不能为空");
+                return Result.error(StatusEnum.SELECT_EXCEPTION);
+            }
+
+            // 查询数据源信息
+            DataSource dataSource = dataSourceMapper.selectById(dataSourceId);
+            if (Asserts.isNull(dataSource)) {
+                logger.error("数据源不存在，dataSourceId: {}", dataSourceId);
+                return Result.error(StatusEnum.DATASOURCE_NOT_EXIST);
+            }
+
+            // 获取数据库类型
+            DbType dbType = DbType.valueOf(dataSource.getType());
+            logger.info("查询数据库列表，数据源类型: {}, catalog: {}", dbType, catalog);
+
+            // 检查是否支持catalog概念
+            if (!isSupportCatalog(dbType)) {
+                logger.warn("数据源类型 {} 不支持catalog概念", dbType);
+                return Result.error(StatusEnum.SELECT_EXCEPTION);
+            }
+
+            return Result.success(getDatabaseNameList(dbType, dataSource, catalog));
+        } catch (Exception e) {
+            logger.error("获取数据库列表失败，dataSourceId: {}, catalog: {}", dataSourceId, catalog, e);
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+    }
+
+//    @Override
+//    public Result<Object> searchTables(Long dataSourceId, String catalog, String keyword) throws ExecutionException {
+//        return null;
+//    }
+
+    private List<String> getDatabaseNameList(DbType dbType, DataSource dataSource, String catalog) throws Exception {
+        // 解析连接参数
+        Function<ResultSet, List<String>> resultHandler = rs -> {
+            List<String> databaseList = new ArrayList<>();
+            try {
+                while (rs.next()) {
+                    String databaseName = rs.getString(1);
+                    databaseList.add(databaseName);
+                }
+            } catch (Exception e) {
+                logger.error("查询数据库列表SQL执行失败", e);
+                throw new RuntimeException("查询数据库列表失败: " + e.getMessage(), e);
+            } finally {
+                try {
+                    rs.close();
+                } catch (SQLException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+            return databaseList;
+        };
+        return new TableQueryClose<List<String>>().executeQuery(dataSource, getDatabaseQuerySql(dbType,catalog),resultHandler);
+    }
+
+    /**
      * 根据数据库类型获取查询数据库的SQL
      */
     private String getDatabaseQuerySql(DbType dbType, String catalog) {
@@ -940,8 +998,8 @@ public class DataQueryServiceImpl implements DataQueryService {
 
     @Override
     public void downloadSqlExecute(SqlExecuteRequest request, HttpServletResponse response) {
-        // 查询数据库，并导出数据
-        int limit = Math.min(request.getLimit(), PropertyUtils.getInt(Constants.COMMON_PROPERTIES_PATH));
+        // 查询数据库，并导出数据 100
+//        int limit = Math.min(request.getLimit(), PropertyUtils.getInt(Constants.COMMON_PROPERTIES_PATH));
         try {
             DataSource dataSource = dataSourceMapper.selectById(request.getDataSourceId());
             if (Asserts.isNull(dataSource)) {
@@ -966,9 +1024,11 @@ public class DataQueryServiceImpl implements DataQueryService {
                 }
                 return stringBuilder.toString();
             };
-            new TableQueryClose<String>().executeDownload(dataSource,
+            new TableQueryClose<String>().executeDownload(
+                    request.getCatalog(),
+                    request.getDatabase(),
+                    dataSource,
                     request.getSql(),
-                    limit,
                     resultHandler);
         } catch (Exception exception){
             logger.error(ExceptionUtil.stacktraceToString(exception));
@@ -1199,7 +1259,7 @@ public class DataQueryServiceImpl implements DataQueryService {
      * @return 符合条件的表结构树
      */
     @Override
-    public Result<Object> searchTables(Long dataSourceId, String keyword) throws ExecutionException {
+    public Result<Object> searchTables(Long dataSourceId, String catalog, String keyword) throws ExecutionException {
         try {
             // 参数校验
             if (Asserts.isNull(dataSourceId) || StringUtils.isBlank(keyword)) {
@@ -1225,10 +1285,8 @@ public class DataQueryServiceImpl implements DataQueryService {
             List<TreeNode> searchResults = searchTablesByKeyword(dataSource, connectionParam, keyword);
             
             // 构建树形结构
-            List<TreeNode> treeStructure = buildTreeStructureFromSearchResults(searchResults);
-            
             logger.info("成功搜索到 {} 个匹配的表", searchResults.size());
-            return Result.success(treeStructure);
+            return Result.success(searchResults);
 
         } catch (Exception e) {
             logger.error("搜索表名失败，dataSourceId: {}, keyword: {}", dataSourceId, keyword, e);
@@ -1254,47 +1312,261 @@ public class DataQueryServiceImpl implements DataQueryService {
     }
 
 
+    // 创建线程池，用于并行执行查询任务
+    private static final ExecutorService executorService = Executors.newFixedThreadPool(
+        Math.max(4, Runtime.getRuntime().availableProcessors())
+    );
+
     /**
      * 根据关键词搜索表名
+     * 搜索所有catalog下的所有database中的表名，只有表名包含关键词的才挂载到树形结构上
+     * 使用CompletableFuture实现database和表/视图查询的异步调用
      */
     private List<TreeNode> searchTablesByKeyword(DataSource dataSource, ConnectionParam connectionParam, 
                                                String keyword) throws Exception {
-        List<TreeNode> results = new ArrayList<>();
         DbType dbType = DbType.valueOf(dataSource.getType());
         
-        try (Connection connection = DataSourceClientProvider.getInstance().getConnection(dbType, connectionParam)) {
-            // 构建搜索SQL
-            String searchSql = buildTableSearchSql(dbType, keyword);
-            logger.info("执行表名搜索SQL: {}", searchSql);
+        // 存储搜索结果的Map结构，按照catalog和database进行组织
+        Map<String, Map<String, Map<String, List<TreeNode>>>> resultMap = new ConcurrentHashMap<>();
+        
+        try {
+            // 1. 获取所有catalog
+            List<TreeNode> catalogList = queryCatalogList(dbType, connectionParam);
+            logger.info("开始全局搜索，共有 {} 个catalog", catalogList.size());
             
-            try (PreparedStatement statement = connection.prepareStatement(searchSql);
-                 ResultSet resultSet = statement.executeQuery()) {
-                
-                while (resultSet.next()) {
-                    String catalogName = resultSet.getString("TABLE_CAT");
-                    String databaseName = resultSet.getString("TABLE_SCHEM");
-                    String tableName = resultSet.getString("TABLE_NAME");
-                    String tableType = resultSet.getString("TABLE_TYPE");
-                    String comment = resultSet.getString("REMARKS");
+            // 2. 使用CompletableFuture的链式调用处理所有catalog
+            CompletableFuture<List<TreeNode>> finalResult = CompletableFuture
+                .supplyAsync(() -> catalogList, executorService)
+                .thenCompose(catalogs -> {
+                    // 创建所有catalog处理任务
+                    List<CompletableFuture<String>> catalogTasks = catalogs.stream()
+                        .map(catalogNode -> {
+                            String catalogName = catalogNode.getLabel();
+                            String catalogType = catalogNode.getCatalogType();
+                            
+                            // 处理单个catalog
+                            return CompletableFuture
+                                .supplyAsync(() -> {
+                                    try {
+                                        // 3. 获取该catalog下的所有database
+                                        return queryDatabaseList(dbType, connectionParam, catalogName);
+                                    } catch (Exception e) {
+                                        logger.error("获取数据库列表失败，catalog: {}", catalogName, e);
+                                        return new ArrayList<TreeNode>();
+                                    }
+                                }, executorService)
+                                .thenCompose(databaseList -> {
+                                    logger.info("Catalog [{}] 下有 {} 个database", catalogName, databaseList.size());
+                                    
+                                    // 4. 为每个database创建异步任务
+                                    List<CompletableFuture<String>> dbTasks = databaseList.stream().map(databaseNode -> {
+                                            String databaseName = databaseNode.getLabel();
+                                            // 处理单个database
+                                            return CompletableFuture.supplyAsync(() -> {
+                                                    try (Connection connection = DataSourceClientProvider.getInstance().getConnection(dbType, connectionParam)) {
+                                                        // 5. 查询表
+                                                        List<String> matchedTables = searchTables(connection, catalogName, catalogType, databaseName, keyword);
+                                                        
+                                                        // 6. 查询视图
+                                                        List<String> matchedViews = new ArrayList<>();
+                                                        if (CatalogType.INTERNAL.getType().equalsIgnoreCase(catalogType)) {
+                                                            matchedViews = searchViews(connection, catalogName, databaseName, keyword);
+                                                        }
+                                                        
+                                                        // 返回查询结果
+                                                        Map<String, List<String>> result = new HashMap<>();
+                                                        result.put("tables", matchedTables);
+                                                        result.put("views", matchedViews);
+                                                        return result;
+                                                    } catch (Exception e) {
+                                                        logger.error("搜索表和视图失败，catalog: {}, database: {}", catalogName, databaseName, e);
+                                                        Map<String, List<String>> emptyResult = new HashMap<>();
+                                                        emptyResult.put("tables", new ArrayList<>());
+                                                        emptyResult.put("views", new ArrayList<>());
+                                                        return emptyResult;
+                                                    }
+                                                }, executorService)
+                                                .thenApply(searchResult -> {
+                                                    List<String> matchedTables = searchResult.get("tables");
+                                                    List<String> matchedViews = searchResult.get("views");
+                                                    
+                                                    // 7. 如果找到了匹配的表或视图，将它们添加到结果Map中
+                                                    if (!matchedTables.isEmpty() || !matchedViews.isEmpty()) {
+                                                        // 为当前catalog创建Map
+                                                        resultMap.computeIfAbsent(catalogName, k -> new ConcurrentHashMap<>());
+                                                        
+                                                        // 为当前database创建Map
+                                                        Map<String, Map<String, List<TreeNode>>> databaseMap = resultMap.get(catalogName);
+                                                        databaseMap.computeIfAbsent(databaseName, k -> new ConcurrentHashMap<>());
+                                                        
+                                                        // 创建表和视图的列表
+                                                        Map<String, List<TreeNode>> categoryMap = databaseMap.get(databaseName);
+                                                        
+                                                        // 处理表
+                                                        if (!matchedTables.isEmpty()) {
+                                                            List<TreeNode> tables = matchedTables.stream()
+                                                                .map(tableName -> TreeNode.createTableNode(catalogName, databaseName, catalogType, tableName))
+                                                                .collect(Collectors.toList());
+                                                            categoryMap.put("table", tables);
+                                                        }
+                                                        
+                                                        // 处理视图
+                                                        if (!matchedViews.isEmpty()) {
+                                                            List<TreeNode> views = matchedViews.stream()
+                                                                .map(viewName -> TreeNode.createViewNode(catalogName, databaseName, catalogType, viewName))
+                                                                .collect(Collectors.toList());
+                                                            categoryMap.put("view", views);
+                                                        }
+                                                    }
+                                                    
+                                                    return databaseName; // 返回数据库名称，表示处理完成
+                                                });
+                                        })
+                                        .collect(Collectors.toList());
+                                    
+                                    // 将所有database任务组合成一个CompletableFuture
+                                    return CompletableFuture.allOf(dbTasks.toArray(new CompletableFuture[0]))
+                                        .thenApply(v -> catalogName); // 返回catalog名称，表示处理完成
+                                });
+                        })
+                        .collect(Collectors.toList());
                     
-                    // 确定节点类型
-                    String nodeType = "TABLE".equalsIgnoreCase(tableType) ? "table" : "view";
-                    
-                    // 创建树节点
-                    TreeNode tableNode = new TreeNode();
-                    tableNode.setId(catalogName + "." + databaseName + "." + tableName);
-                    tableNode.setLabel(tableName);
-                    tableNode.setType(nodeType);
-                    tableNode.setCatalog(catalogName);
-                    tableNode.setDatabase(databaseName);
-//                    tableNode.setComment(comment);
-                    tableNode.setIsLeaf(true);
-                    results.add(tableNode);
+                    // 等待所有catalog任务完成，然后构建树形结构
+                    return CompletableFuture.allOf(catalogTasks.toArray(new CompletableFuture[0]))
+                        .thenApply(v -> buildTreeFromResultMap(resultMap));
+                });
+            
+            // 获取最终结果
+            return finalResult.get();
+            
+        } catch (Exception e) {
+            logger.error("搜索表名时出错", e);
+            throw e;
+        }
+    }
+    
+    /**
+     * 搜索匹配关键词的表
+     */
+    private List<String> searchTables(Connection connection, String catalogName, String catalogType, String databaseName, String keyword) {
+        List<String> matchedTables = new ArrayList<>();
+        
+        try {
+            String tableQuerySql;
+            if (CatalogType.INTERNAL.getType().equalsIgnoreCase(catalogType)) {
+                tableQuerySql = String.format(
+                    "select table_name from %s.information_schema.tables where table_schema='%s' and table_type='BASE TABLE' and table_name like '%%%s%%'",
+                    catalogName, databaseName, keyword);
+            } else {
+                tableQuerySql = String.format(
+                    "SHOW TABLES FROM %s.%s LIKE '%%%s%%'", 
+                    catalogName, databaseName, keyword);
+            }
+            
+            logger.debug("执行表搜索SQL: {}", tableQuerySql);
+            
+            try (PreparedStatement tableStmt = connection.prepareStatement(tableQuerySql);
+                 ResultSet tableRs = tableStmt.executeQuery()) {
+                while (tableRs.next()) {
+                    matchedTables.add(tableRs.getString(1));
                 }
+            }
+        } catch (Exception e) {
+            logger.warn("搜索表时出错，catalog: {}, database: {}, error: {}", catalogName, databaseName, e.getMessage());
+        }
+        
+        return matchedTables;
+    }
+    
+    /**
+     * 搜索匹配关键词的视图
+     */
+    private List<String> searchViews(Connection connection, String catalogName, String databaseName, String keyword) {
+        List<String> matchedViews = new ArrayList<>();
+        
+        try {
+            String viewQuerySql = String.format(
+                "select table_name from %s.information_schema.views where table_schema='%s' and table_name like '%%%s%%'",
+                catalogName, databaseName, keyword);
+            
+            logger.debug("执行视图搜索SQL: {}", viewQuerySql);
+            
+            try (PreparedStatement viewStmt = connection.prepareStatement(viewQuerySql);
+                 ResultSet viewRs = viewStmt.executeQuery()) {
+                while (viewRs.next()) {
+                    matchedViews.add(viewRs.getString(1));
+                }
+            }
+        } catch (Exception e) {
+            logger.warn("搜索视图时出错，catalog: {}, database: {}, error: {}", catalogName, databaseName, e.getMessage());
+        }
+        
+        return matchedViews;
+    }
+    
+    /**
+     * 将搜索结果Map转换为树形结构
+     */
+    private List<TreeNode> buildTreeFromResultMap(Map<String, Map<String, Map<String, List<TreeNode>>>> resultMap) {
+        List<TreeNode> result = new ArrayList<>();
+        
+        // 遍历每个catalog
+        for (Map.Entry<String, Map<String, Map<String, List<TreeNode>>>> catalogEntry : resultMap.entrySet()) {
+            String catalogName = catalogEntry.getKey();
+            Map<String, Map<String, List<TreeNode>>> databaseMap = catalogEntry.getValue();
+            
+            // 如果该catalog下没有任何database，跳过
+            if (databaseMap.isEmpty()) {
+                continue;
+            }
+            
+            // 创建catalog节点
+            TreeNode catalogNode = TreeNode.createCatalogNode(catalogName, "External"); // 使用默认的External类型
+            List<TreeNode> databaseNodes = new ArrayList<>();
+            
+            // 遍历每个database
+            for (Map.Entry<String, Map<String, List<TreeNode>>> databaseEntry : databaseMap.entrySet()) {
+                String databaseName = databaseEntry.getKey();
+                Map<String, List<TreeNode>> categoryMap = databaseEntry.getValue();
+                
+                // 如果该database下没有任何表或视图，跳过
+                if (categoryMap.isEmpty()) {
+                    continue;
+                }
+                
+                // 创建database节点
+                TreeNode databaseNode = TreeNode.createDatabaseNode(catalogName, databaseName);
+                List<TreeNode> categoryNodes = new ArrayList<>();
+                
+                // 处理表分类
+                if (categoryMap.containsKey("table") && !categoryMap.get("table").isEmpty()) {
+                    TreeNode tablesCategory = TreeNode.createCategoryNode(catalogName, CategoryType.TABLES, databaseName);
+                    tablesCategory.setChildren(categoryMap.get("table"));
+                    categoryNodes.add(tablesCategory);
+                }
+                
+                // 处理视图分类
+                if (categoryMap.containsKey("view") && !categoryMap.get("view").isEmpty()) {
+                    TreeNode viewsCategory = TreeNode.createCategoryNode(catalogName, CategoryType.VIEWS, databaseName);
+                    viewsCategory.setChildren(categoryMap.get("view"));
+                    categoryNodes.add(viewsCategory);
+                }
+                
+                // 如果有分类节点，将它们添加到database节点
+                if (!categoryNodes.isEmpty()) {
+                    databaseNode.setChildren(categoryNodes);
+                    databaseNodes.add(databaseNode);
+                }
+            }
+            
+            // 如果有database节点，将它们添加到catalog节点
+            if (!databaseNodes.isEmpty()) {
+                catalogNode.setChildren(databaseNodes);
+                result.add(catalogNode);
             }
         }
         
-        return results;
+        return result;
     }
 
      /*

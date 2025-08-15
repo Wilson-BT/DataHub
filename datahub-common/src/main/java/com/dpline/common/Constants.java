@@ -69,4 +69,7 @@ public class Constants {
     public static final String APP_HOME = "APP_HOME";
 
     public static final String COMMON_PROPERTIES_PATH = "/common.properties";
+
+
+    public static final String DATAQUERY_EXPORT_MAX_NUM = "DATAQUERY_EXPORT_MAX_NUM";
 }

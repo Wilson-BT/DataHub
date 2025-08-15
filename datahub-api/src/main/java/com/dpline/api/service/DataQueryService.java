@@ -2,7 +2,9 @@ package com.dpline.api.service;
 
 import com.dpline.api.config.Result;
 import com.dpline.api.request.SqlExecuteRequest;
+import com.dpline.common.enums.DbType;
 import com.dpline.dao.Dto.TreeNode;
+import com.dpline.datasource.ConnectionParam;
 
 import javax.servlet.http.HttpServletResponse;
 import java.util.List;
@@ -142,6 +144,8 @@ public interface DataQueryService {
     Result<Object> getTableDDL(Long dataSourceId, String catalog, String database, String tableName);
 
     void downloadSqlExecute(SqlExecuteRequest request, HttpServletResponse response);
+
+    Result<List<String>> getDatabaseNameList(Long dataSourceId, String catalog) throws ExecutionException;
     
     /**
      * 搜索表名
@@ -151,7 +155,7 @@ public interface DataQueryService {
      * @param keyword 搜索关键词
      * @return 符合条件的表结构树
      */
-    Result<Object> searchTables(Long dataSourceId, String keyword) throws ExecutionException;
+    Result<Object> searchTables(Long dataSourceId,String catalog, String keyword) throws ExecutionException;
 
     int cleanAllSessions();
 
