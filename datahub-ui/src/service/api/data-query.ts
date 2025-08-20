@@ -337,6 +337,36 @@ export function searchTables(params: {
 }
 
 /**
+ * 表基本信息接口
+ */
+export interface TableBasicInfo {
+  tableName: string
+  dataCount: number
+  rowCount: number
+  createTime: string
+  tableType: 'table' | 'view'
+  comment?: string
+}
+
+/**
+ * 获取表基本信息
+ * @param params 表信息参数
+ * @returns Promise<TableBasicInfo>
+ */
+export function getTableBasicInfo(params: {
+  datasourceId: string
+  catalog: string
+  database: string
+  tableName: string
+}) {
+  return request({
+    url: '/dataQuery/table/basic-info',
+    method: 'get',
+    params
+  })
+}
+
+/**
  * Note数据结构定义
  */
 export interface NoteItem {
