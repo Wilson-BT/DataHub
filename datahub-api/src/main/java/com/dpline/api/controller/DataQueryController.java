@@ -361,7 +361,6 @@ public class DataQueryController {
                 if (StringUtils.isNotBlank(trimmedId)) {
                     try {
                         sessionConnectionManager.closeSession(trimmedId);
-                        sessionConnectionManager.removeSessionStatementMap(trimmedId);
                         successCount++;
                         logger.info("会话连接已释放: {}", trimmedId);
                     } catch (Exception e) {
@@ -399,7 +398,6 @@ public class DataQueryController {
                 if (StringUtils.isNotBlank(trimmedId)) {
                     try {
                         sessionConnectionManager.closeSession(trimmedId);
-                        sessionConnectionManager.removeSessionStatementMap(trimmedId);
                         successCount++;
                         logger.info("会话连接已释放: {}", trimmedId);
                     } catch (Exception e) {

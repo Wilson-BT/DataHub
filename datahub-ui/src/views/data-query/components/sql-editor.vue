@@ -931,7 +931,7 @@ const getCurrentDatabaseLabel = () => {
   const selectedOption = databaseListOptions.value?.find(
     option => option.value === currentDatabase.value
   )
-  return selectedOption ? selectedOption.label : '请选择Database'
+  return selectedOption ? selectedOption.label : ''
 }
 
 /**

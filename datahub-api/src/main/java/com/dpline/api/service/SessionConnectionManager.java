@@ -221,7 +221,8 @@ public class SessionConnectionManager {
     /**
      * 关闭指定会话
      */
-    public Result<Object> closeSession(String sessionId) {
+    public synchronized Result<Object> closeSession(String sessionId) {
+        removeSessionStatementMap(sessionId);
         SessionInfo sessionInfo = sessions.remove(sessionId);
         if (sessionInfo != null) {
             sessionInfo.closeCurrentConnection();
@@ -297,7 +298,7 @@ public class SessionConnectionManager {
             if (currentConn != null && !currentConn.isClosed()) {
                 // 更新活跃时间并返回现有连接
                 sessionInfo.updateLastActiveTime();
-                logger.debug("使用现有连接，会话: {}", sessionId);
+                logger.info("使用现有连接，会话: {}", sessionId);
                 return currentConn;
             }
             
@@ -325,7 +326,10 @@ public class SessionConnectionManager {
     }
 
     /**
-     * 清理过期会话
+     *
+     * 定时清理过期会话
+     * 1. 定时检查并清理过期会话
+     * 2. 如果会话正在查询，说明可能是有
      */
     private void cleanupExpiredSessions() {
         long startTime = System.currentTimeMillis();
@@ -333,12 +337,12 @@ public class SessionConnectionManager {
         
         try {
             for (String sessionId : sessions.keySet()) {
+                // 如果会话存在，且会话已经过期，且不存在相应查询，则把session 处理掉
                 SessionInfo sessionInfo = sessions.get(sessionId);
                 Statement sessionStatement = getSessionStatementMap(sessionId);
                 // 没有正在执行的查询
-                if (sessionInfo != null && sessionInfo.isExpired() && Asserts.isNotNull(sessionStatement)) {
-                    sessions.remove(sessionId);
-                    sessionInfo.closeCurrentConnection();
+                if (sessionInfo != null && sessionInfo.isExpired() && Asserts.isNull(sessionStatement)) {
+                    closeSession(sessionId);
                     cleanedCount++;
                     logger.info("清理过期会话: {}", sessionId);
                 }

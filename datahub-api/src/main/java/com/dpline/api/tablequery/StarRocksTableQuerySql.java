@@ -140,7 +140,7 @@ public class StarRocksTableQuerySql {
             })
             .collect(Collectors.toList());
             
-        logger.info("执行SQL: {}", sqlList);
+//        logger.info("执行SQL: {}", sqlList);
         if (sqlList.isEmpty()){
             logger.error("SQL语句不能为空");
             throw new RuntimeException("SQL语句不能为空");

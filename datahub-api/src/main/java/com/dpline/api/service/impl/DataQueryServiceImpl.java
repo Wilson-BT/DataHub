@@ -285,7 +285,8 @@ public class DataQueryServiceImpl implements DataQueryService {
         };
         // 执行查询并返回结果,结果可能为空
         return sqlExecutor.executeMutilSql(sqlExecuteRequest.getSessionId(),
-                sessionConnectionManager.getOrCreateConnection(sqlExecuteRequest.getSessionId(), String.valueOf(sqlExecuteRequest.getDataSourceId())),
+                sessionConnectionManager.getOrCreateConnection(sqlExecuteRequest.getSessionId(),
+                        String.valueOf(sqlExecuteRequest.getDataSourceId())),
                 executeSql, resultHandler);
     }
 
