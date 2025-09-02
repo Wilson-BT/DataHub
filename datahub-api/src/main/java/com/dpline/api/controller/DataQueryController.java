@@ -447,4 +447,26 @@ public class DataQueryController {
         }
     }
 
+    /**
+     * 获取表基本信息
+     * 用于悬浮卡片显示表的基本统计信息
+     *
+     * @param datasourceId 数据源ID
+     * @param catalog catalog名称
+     * @param database 数据库名称
+     * @param tableName 表名
+     * @return 表基本信息
+     */
+    @GetMapping("/table/basic-info")
+    @AccessLogAnnotation()
+    public Result<Object> getTableBasicInfo(@RequestParam("datasourceId") Long datasourceId,
+                                           @RequestParam("catalog") String catalog,
+                                           @RequestParam("database") String database,
+                                           @RequestParam("tableName") String tableName) throws ExecutionException {
+        if (Asserts.isNull(datasourceId) || StringUtils.isBlank(database) || StringUtils.isBlank(tableName)) {
+            return Result.error(StatusEnum.SELECT_EXCEPTION);
+        }
+        return dataQueryService.getTableBasicInfo(datasourceId, catalog, database, tableName);
+    }
+
 }

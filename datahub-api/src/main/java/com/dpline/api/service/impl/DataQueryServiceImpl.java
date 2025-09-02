@@ -27,6 +27,7 @@ import com.dpline.common.utils.ExceptionUtil;
 import com.dpline.common.utils.PropertyUtils;
 import com.dpline.common.utils.StringUtils;
 import com.dpline.dao.Dto.SqlQueryResult;
+import com.dpline.dao.Dto.TableBasicInfo;
 import com.dpline.dao.Dto.TableColumnDto;
 import com.dpline.dao.Dto.TableStructureDto;
 import com.dpline.dao.Dto.TablePreviewDto;
@@ -151,7 +152,7 @@ public class DataQueryServiceImpl implements DataQueryService {
         // 如果数据库不为空，设置当前使用的数据库
         List<String> executeSql = null;
         if (dataSource.getType().equalsIgnoreCase(DbType.STARROCKS.name()) && StringUtils.isNotBlank(catalog)) {
-            executeSql = StarRocksTableQuerySql.parseSql(catalog,"", sql,limit);
+            executeSql = StarRocksTableQuerySql.parseSql(catalog,"",sql,Constants.QUERY_TIMEOUT,limit);
         }
         // 使用已存在的工具类执行查询
         TableQueryClose<SqlQueryResult> sqlExecutor = new TableQueryClose<>();
@@ -222,7 +223,12 @@ public class DataQueryServiceImpl implements DataQueryService {
         // 如果数据库不为空，设置当前使用的数据库
         List<String> executeSql = null;
         if (dataSource.getType().equalsIgnoreCase(DbType.STARROCKS.name()) && StringUtils.isNotBlank(sqlExecuteRequest.getCatalog())) {
-            executeSql = StarRocksTableQuerySql.parseSql(sqlExecuteRequest.getCatalog(), sqlExecuteRequest.getDatabase(),sqlExecuteRequest.getSql(),sqlExecuteRequest.getLimit());
+            executeSql = StarRocksTableQuerySql.parseSql(
+                    sqlExecuteRequest.getCatalog(),
+                    sqlExecuteRequest.getDatabase(),
+                    sqlExecuteRequest.getSql(),
+                    Constants.QUERY_TIMEOUT,
+                    sqlExecuteRequest.getLimit());
         }
         // 使用已存在的工具类执行查询
         TableQueryNoClose<SqlQueryResult> sqlExecutor = new TableQueryNoClose<>();
@@ -1797,5 +1803,45 @@ public class DataQueryServiceImpl implements DataQueryService {
         }
         
         return treeStructure;
+    }
+
+    @Override
+    public Result<Object> getTableBasicInfo(Long datasourceId, String catalog, String database, String tableName) throws ExecutionException {
+        try {
+            // 获取数据源信息
+            DataSource dataSource = dataSourceMapper.selectById(datasourceId);
+            if (dataSource == null) {
+                return Result.error(StatusEnum.DATASOURCE_NOT_EXIST);
+            }
+            // 使用StarRocks查询获取表的基本信息
+            List<String> wholeSql = StarRocksTableQuerySql.getWholeSql(catalog, "", 0 , StarRocksTableQuerySql.getTableBasicInfoSql(database, tableName));
+            Function<ResultSet, TableBasicInfo> resultHandler = rs -> {
+                try {
+                    TableBasicInfo tableBasicInfo = null;
+                    while (rs.next()) {
+                        tableBasicInfo = TableBasicInfo.builder().tableName(rs.getString("table_name"))
+                                .tableComment(rs.getString("table_comment"))
+                                .tableType(rs.getString("table_type"))
+                                .tableSchema(rs.getString("table_schema"))
+                                .engine(rs.getString("engine"))
+                                .createTime(rs.getString("create_time"))
+                                .updateTime(rs.getString("update_time"))
+                                .dataLength(rs.getString("data_length"))
+                                .tableRows(rs.getString("table_rows"))
+                                .build();
+                    }
+                    return tableBasicInfo;
+                }catch (SQLException e) {
+                    logger.error("获取表基本信息异常: datasourceId={}, database={}, tableName={}",
+                               datasourceId, database, tableName, e);
+                    return null;
+                }
+            };
+            return Result.success(new TableQueryClose<TableBasicInfo>().executeMutilSql(dataSource, wholeSql, resultHandler));
+        } catch (Exception e) {
+            logger.error("获取表基本信息异常: datasourceId={}, database={}, tableName={}", 
+                       datasourceId, database, tableName, e);
+            return Result.error(StatusEnum.INTERNAL_SERVER_ERROR_ARGS);
+        }
     }
 } 

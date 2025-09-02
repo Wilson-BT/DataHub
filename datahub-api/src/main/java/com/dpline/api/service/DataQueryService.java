@@ -162,4 +162,16 @@ public interface DataQueryService {
     boolean stopSqlExecution(String sessionId) throws Exception;
 
     Result<Object> executeSqlWithConnection(SqlExecuteRequest sqlRequest);
+
+    /**
+     * 获取表基本信息
+     * 用于悬浮卡片显示表的基本统计信息
+     *
+     * @param datasourceId 数据源ID
+     * @param catalog catalog名称
+     * @param database 数据库名称
+     * @param tableName 表名
+     * @return 表基本信息
+     */
+    Result<Object> getTableBasicInfo(Long datasourceId, String catalog, String database, String tableName) throws ExecutionException;
 }

@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -18,7 +19,7 @@ public class StarRocksTableQuerySql {
 
     private static Logger logger = LoggerFactory.getLogger(StarRocksTableQuerySql.class);
 
-    private static long QUERY_TIMEOUT = 300L;
+//    private static long QUERY_TIMEOUT = 300L;
 
     public static String getInformationQuerySql(String database, String table) {
         return String.format("select column_name,column_type,column_key,is_nullable,column_default,column_comment from information_schema.columns where table_schema='%s' and table_name='%s'",
@@ -44,27 +45,46 @@ public class StarRocksTableQuerySql {
         return String.format("select * from %s.%s.%s limit %d",catalog, database, table, limit);
     }
 
-
-    public static List<String> parseDownloadSql(String catelog,String database,String sql) {
-        return getWholeSql(catelog, database, parseDownloadSql(sql));
+    public static List<String> getTableBasicInfoSql(String database, String table){
+        return Collections.singletonList(String.format("select table_schema,table_name,engine,table_type,table_rows,data_length,create_time,update_time,table_comment from information_schema.tables where table_schema='%s' and table_name='%s'", database, table));
     }
 
-    public static List<String> parseSql(String catalog,String database,String sql,int limit) {
-        return getWholeSql(catalog, database, parseSql(sql,limit));
+
+    public static List<String> parseDownloadSql(String catelog,String database,long timeOut,String sql) {
+        return getWholeSql(catelog, database, timeOut, parseDownloadSql(sql));
     }
 
-    public static List<String> getWholeSql(String catalog, String database, List<String> sqlList) {
+    public static List<String> parseSql(String catalog,String database,String sql,long timeOut,int limit) {
+        return getWholeSql(catalog, database, timeOut, parseSql(sql,limit));
+    }
+
+    public static List<String> getWholeSql(String catalog, String database, long queryTimeOut, List<String> sqlList) {
         if (CollectionUtil.isEmpty(sqlList)){
             return new ArrayList<>();
         }
         ArrayList<String> sqlListNew = new ArrayList<>();
+        if (queryTimeOut > 0){
+            sqlListNew.add("set query_timeout = " + queryTimeOut);
+        }
         // 如果语句里面有set query_timeout 语句，则不添加
-        sqlListNew.add("set query_timeout = " + QUERY_TIMEOUT);
         if(StringUtils.isNotEmpty(catalog)){
             sqlListNew.add("set catalog " + catalog);
         }
         if(StringUtils.isNotEmpty(database)){
             sqlListNew.add("use " + database);
+        }
+        sqlListNew.addAll(sqlList);
+        return sqlListNew;
+    }
+
+    public static List<String> getNoQueryOutSqlList(String catalog, String database, List<String> sqlList) {
+        if (CollectionUtil.isEmpty(sqlList)){
+            return new ArrayList<>();
+        }
+        ArrayList<String> sqlListNew = new ArrayList<>();
+        // 如果语句里面有set query_timeout 语句，则不添加
+        if(StringUtils.isNotEmpty(catalog)){
+            sqlListNew.add("set catalog " + catalog);
         }
         sqlListNew.addAll(sqlList);
         return sqlListNew;

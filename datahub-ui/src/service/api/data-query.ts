@@ -341,11 +341,13 @@ export function searchTables(params: {
  */
 export interface TableBasicInfo {
   tableName: string
-  dataCount: number
-  rowCount: number
+  engine?: string
+  dataLength?: number
+  tableRows?: number
   createTime: string
+  updateTime?: string
   tableType: 'table' | 'view'
-  comment?: string
+  tableComment?: string
 }
 
 /**

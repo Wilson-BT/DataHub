@@ -8,87 +8,62 @@
       @mouseenter="handleMouseEnter"
       @mouseleave="handleMouseLeave"
     >
-      <!-- 卡片头部 -->
-      <div class="card-header">
-        <div class="header-left">
-          <div class="table-icon-wrapper">
-            <el-icon class="table-icon">
-              <Grid v-if="tableInfo?.tableType === 'table'" />
-              <View v-else />
-            </el-icon>
-          </div>
-          <div class="table-info">
-            <div class="table-name">{{ tableInfo?.tableName || tableName }}</div>
-            <div class="table-type">{{ tableInfo?.tableType === 'table' ? '数据表' : '视图' }}</div>
-          </div>
-        </div>
-        <div class="header-right">
-          <el-tag
-            :type="tableInfo?.tableType === 'table' ? 'primary' : 'success'"
-            size="small"
-            effect="light"
-          >
-            {{ tableInfo?.tableType === 'table' ? 'TABLE' : 'VIEW' }}
-          </el-tag>
-        </div>
-      </div>
-
-      <!-- 卡片内容 -->
       <div class="card-content">
-        <div v-if="loading" class="loading-container">
-          <el-icon class="loading-icon">
-            <Loading />
-          </el-icon>
-          <span class="loading-text">正在加载表信息...</span>
-        </div>
+        <div  class="info-container">
+          <div class="table-header">
+            <div class="table-title">
+              <el-icon class="title-icon">
+                <Grid v-if="(tableType || tableInfo?.tableType) === 'table'" />
+                <View v-else />
+              </el-icon>
+              <span class="title-text">{{ tableInfo?.tableName || tableName }}</span>
 
-        <div v-else-if="error" class="error-container">
-          <el-icon class="error-icon">
-            <Warning />
-          </el-icon>
-          <span class="error-text">{{ error }}</span>
-        </div>
+            </div>
+          </div>
 
-        <div v-else-if="tableInfo" class="info-container">
           <div class="info-row">
             <div class="info-item">
               <el-icon class="item-icon"><DataBoard /></el-icon>
               <div class="item-content">
                 <span class="item-label">数据量</span>
-                <span class="item-value">{{ formatNumber(tableInfo.dataCount) }}</span>
+                <span class="item-value">{{ formatDataSize(tableInfo?.dataLength) }}</span>
               </div>
             </div>
             <div class="info-item">
               <el-icon class="item-icon"><Grid /></el-icon>
               <div class="item-content">
                 <span class="item-label">行数</span>
-                <span class="item-value">{{ formatNumber(tableInfo.rowCount) }}</span>
+                <span class="item-value">{{ formatRowCount(tableInfo?.tableRows) }}</span>
               </div>
             </div>
           </div>
 
           <div class="info-row">
-            <div class="info-item full-width">
+            <div class="info-item">
               <el-icon class="item-icon"><Clock /></el-icon>
               <div class="item-content">
                 <span class="item-label">创建时间</span>
-                <span class="item-value">{{ formatDate(tableInfo.createTime) }}</span>
+                <span class="item-value">{{ formatDate(tableInfo?.createTime) }}</span>
+              </div>
+            </div>
+            <div class="info-item">
+              <el-icon class="item-icon"><Refresh /></el-icon>
+              <div class="item-content">
+                <span class="item-label">更新时间</span>
+                <span class="item-value">{{ formatDate(tableInfo?.updateTime) }}</span>
               </div>
             </div>
           </div>
 
-          <div v-if="tableInfo.comment" class="comment-section">
+          <div class="comment-section">
             <div class="comment-header">
               <el-icon class="comment-icon"><Document /></el-icon>
               <span class="comment-label">表注释</span>
             </div>
-            <div class="comment-content">{{ tableInfo.comment }}</div>
+            <div class="comment-content">{{ tableInfo?.tableComment }}</div>
           </div>
         </div>
       </div>
-
-      <!-- 卡片箭头 -->
-      <div class="card-arrow"></div>
     </div>
   </Teleport>
 </template>
@@ -101,22 +76,18 @@ import {
   Document,
   Grid,
   Loading,
+  Refresh,
   View,
   Warning
 } from '@element-plus/icons-vue'
+import type { TableBasicInfo } from '@/service/api/data-query'
 
-export interface TableBasicInfo {
-  tableName: string
-  dataCount: number
-  rowCount: number
-  createTime: string
-  tableType: 'table' | 'view'
-  comment?: string
-}
+export type { TableBasicInfo }
 
 interface Props {
   visible: boolean
   tableName: string
+  tableType?: 'table' | 'view' // 新增：表类型
   tableInfo: TableBasicInfo | null
   loading: boolean
   error?: string
@@ -129,10 +100,12 @@ interface Props {
 interface Emits {
   (e: 'mouse-enter'): void
   (e: 'mouse-leave'): void
+  (e: 'show-card'): void // 新增：延迟后显示卡片的事件
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  error: ''
+  error: '',
+  tableType: undefined
 })
 
 const emit = defineEmits<Emits>()
@@ -142,57 +115,88 @@ const cardRef = ref<HTMLElement>()
 // 计算卡片位置样式
 const cardStyle = computed(() => {
   const { x, y } = props.position
-  
+
   // 获取视口尺寸
   const viewportWidth = window.innerWidth
   const viewportHeight = window.innerHeight
-  
-  // 卡片默认尺寸（估算）
-  const cardWidth = 320
-  const cardHeight = 200
-  
-  // 计算最佳位置
-  let left = x + 15 // 默认显示在右侧
-  let top = y - 10
-  
-  // 如果右侧空间不够，显示在左侧
+
+  // 卡片默认尺寸（需要更准确的估算，考虑表注释可能增加的高度）
+  const cardWidth = 400
+  let cardHeight = 280 // 基础高度
+
+  cardHeight += Math.min(20 + 40, 100)
+
+  // 计算水平位置 - 始终显示在行右侧
+  let left = x + 10 // 显示在行右侧，稍微偏移
+
+  // 水平位置调整 - 如果右侧空间不够，显示在左侧
   if (left + cardWidth > viewportWidth - 20) {
-    left = x - cardWidth - 15
+    left = x - cardWidth - 10
   }
-  
-  // 如果下方空间不够，向上调整
-  if (top + cardHeight > viewportHeight - 20) {
+
+  // 确保不超出左侧边界
+  if (left < 10) {
+    left = 10
+  }
+
+  // 垂直位置调整 - 卡片上方与行上方平齐
+  let top = y
+
+  // 计算卡片底部位置
+  const cardBottom = top + cardHeight
+
+  // 检查卡片是否会超出底部边界
+  // 如果会超出，则将卡片向上调整，确保底部不被遮挡
+  if (cardBottom > viewportHeight - 20) { // 留20px边距
     top = viewportHeight - cardHeight - 20
   }
-  
-  // 确保不超出视口顶部
-  if (top < 20) {
-    top = 20
+
+  // 确保卡片不会超出视口顶部
+  if (top < 10) { // 留10px边距
+    top = 10
   }
-  
+
   return {
-    left: `${Math.max(10, left)}px`,
-    top: `${Math.max(10, top)}px`,
-    transform: 'translateY(0)',
+    left: `${left}px`,
+    top: `${top}px`,
     opacity: props.visible ? 1 : 0,
-    visibility: props.visible ? 'visible' : 'hidden'
+    visibility: props.visible ? 'visible' : 'hidden',
+    transform: 'none',
+    transition: 'none'
   }
 })
 
-// 格式化数字
-const formatNumber = (num: number): string => {
-  if (num >= 1000000000) {
-    return `${(num / 1000000000).toFixed(1)}B`
-  } else if (num >= 1000000) {
-    return `${(num / 1000000).toFixed(1)}M`
-  } else if (num >= 1000) {
-    return `${(num / 1000).toFixed(1)}K`
+// 格式化数据量（字节转换）
+const formatDataSize = (bytes: number | undefined | null): string => {
+  // 处理空值情况
+  if (bytes === undefined || bytes === null || Number.isNaN(bytes)) {
+    return '-'
   }
-  return num.toLocaleString()
+  
+  if (bytes >= 1024 * 1024 * 1024) {
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
+  } else if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  } else if (bytes >= 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`
+  }
+  return `${bytes} B`
+}
+
+// 格式化行数（完整显示）
+const formatRowCount = (num: number | undefined | null): string => {
+  // 处理空值情况
+  if (num === undefined || num === null || Number.isNaN(num)) {
+    return '-'
+  }
+  
+  // 强制使用千分位格式
+  return new Intl.NumberFormat('zh-CN').format(num)
 }
 
 // 格式化日期
-const formatDate = (dateStr: string): string => {
+const formatDate = (dateStr: string | undefined): string => {
+  if (!dateStr) return '-'
   try {
     const date = new Date(dateStr)
     return date.toLocaleString('zh-CN', {
@@ -225,12 +229,11 @@ const handleMouseLeave = () => {
   border-radius: 12px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
   z-index: 9999;
-  width: 320px;
+  width: 400px;
   max-width: 90vw;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   backdrop-filter: blur(8px);
-  
+
   &::before {
     content: '';
     position: absolute;
@@ -243,67 +246,8 @@ const handleMouseLeave = () => {
     z-index: -1;
   }
 
-  .card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 16px 20px;
-    border-bottom: 1px solid #f0f0f0;
-    background: linear-gradient(135deg, #fafbfc 0%, #f5f7fa 100%);
-    border-radius: 12px 12px 0 0;
-
-    .header-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex: 1;
-      min-width: 0;
-
-      .table-icon-wrapper {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 40px;
-        height: 40px;
-        border-radius: 10px;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
-
-        .table-icon {
-          color: #ffffff;
-          font-size: 18px;
-        }
-      }
-
-      .table-info {
-        flex: 1;
-        min-width: 0;
-
-        .table-name {
-          font-size: 16px;
-          font-weight: 600;
-          color: #1a1a1a;
-          margin-bottom: 2px;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .table-type {
-          font-size: 12px;
-          color: #8c8c8c;
-          font-weight: 500;
-        }
-      }
-    }
-
-    .header-right {
-      flex-shrink: 0;
-    }
-  }
-
   .card-content {
-    padding: 20px;
+    padding: 24px;
     min-height: 120px;
 
     .loading-container,
@@ -337,6 +281,47 @@ const handleMouseLeave = () => {
     }
 
     .info-container {
+      .table-header {
+        margin-bottom: 20px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid #f0f0f0;
+
+        .table-title {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+
+          .title-icon {
+            color: #1890ff;
+            font-size: 18px;
+            flex-shrink: 0;
+          }
+
+          .title-text {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1a1a1a;
+            flex: 1;
+            min-width: 0;
+            line-height: 1.4;
+            word-break: break-all;
+            max-height: 3.2em;
+            overflow: hidden;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+          }
+
+          .title-tag {
+            flex-shrink: 0;
+            font-size: 10px;
+            padding: 2px 8px;
+            font-weight: 600;
+            border-radius: 6px;
+          }
+        }
+      }
+
       .info-row {
         display: flex;
         gap: 16px;
@@ -388,7 +373,7 @@ const handleMouseLeave = () => {
 
             .item-value {
               display: block;
-              font-size: 14px;
+              font-size: 12px;
               color: #262626;
               font-weight: 600;
               overflow: hidden;
@@ -426,27 +411,12 @@ const handleMouseLeave = () => {
           font-size: 13px;
           color: #595959;
           line-height: 1.5;
-          padding: 8px 12px;
-          background: #f6ffed;
-          border: 1px solid #d9f7be;
-          border-radius: 6px;
+          padding: 8px 0;
           max-height: 60px;
           overflow-y: auto;
         }
       }
     }
-  }
-
-  .card-arrow {
-    position: absolute;
-    left: -8px;
-    top: 20px;
-    width: 0;
-    height: 0;
-    border-top: 8px solid transparent;
-    border-bottom: 8px solid transparent;
-    border-right: 8px solid #ffffff;
-    filter: drop-shadow(-1px 0 1px rgba(0, 0, 0, 0.1));
   }
 }
 
@@ -462,37 +432,30 @@ const handleMouseLeave = () => {
 // 响应式设计
 @media (max-width: 768px) {
   .table-info-card {
-    width: 280px;
-    
-    .card-header {
-      padding: 12px 16px;
-      
-      .header-left {
-        gap: 10px;
-        
-        .table-icon-wrapper {
-          width: 36px;
-          height: 36px;
-          
-          .table-icon {
-            font-size: 16px;
+    width: 350px;
+
+    .card-content {
+      padding: 20px;
+
+      .info-container {
+        .table-header {
+          .table-title {
+            .title-text {
+              font-size: 14px;
+            }
+
+            .title-icon {
+              font-size: 16px;
+            }
           }
         }
-        
-        .table-info .table-name {
-          font-size: 14px;
-        }
-      }
-    }
-    
-    .card-content {
-      padding: 16px;
-      
-      .info-container .info-row {
-        gap: 12px;
-        
-        .info-item {
-          padding: 10px;
+
+        .info-row {
+          gap: 12px;
+
+          .info-item {
+            padding: 10px;
+          }
         }
       }
     }

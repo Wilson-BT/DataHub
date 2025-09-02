@@ -72,4 +72,6 @@ public class Constants {
 
 
     public static final String DATAQUERY_EXPORT_MAX_NUM = "DATAQUERY_EXPORT_MAX_NUM";
+
+    public static long QUERY_TIMEOUT = 300L;
 }

@@ -97,7 +97,7 @@ public class TableQueryClose<T> {
         DbType dbType = DbType.valueOf(dataSource.getType());
         List<String> sqlList = new ArrayList<>();
         if(dbType.equals(DbType.STARROCKS)){
-            sqlList = StarRocksTableQuerySql.parseDownloadSql(catalog,database,sql);
+            sqlList = StarRocksTableQuerySql.parseDownloadSql(catalog,database,Constants.QUERY_TIMEOUT,sql);
         }
         // 解析连接参数
         ConnectionParam connectionParam = DataSourceUtils.buildConnectionParams(dbType, dataSource.getConnectionParams());

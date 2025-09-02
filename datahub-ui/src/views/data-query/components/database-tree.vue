@@ -109,8 +109,8 @@
             </div>
             <!-- 节点标签 -->
             <el-tooltip
-              v-if="(data.type === 'table' || data.type === 'view') && data.comment"
-              :content="data.comment"
+              v-if="(data.type === 'table' || data.type === 'view') && data.tableComment"
+              :content="data.tableComment"
               placement="top"
               :show-after="500"
               effect="light"
@@ -122,6 +122,8 @@
                 :class="{
                   'has-hover-action': (data.type === 'table' || data.type === 'view')
                 }"
+                @mouseenter="(event) => handleTableHover(event, data)"
+                @mouseleave="handleTableLeave"
               >
                 {{ data.label }}
               </span>
@@ -133,6 +135,8 @@
                 'has-hover-action': (data.type === 'table' || data.type === 'view')
               }"
               :title="data.label"
+              @mouseenter="(event) => handleTableHover(event, data)"
+              @mouseleave="handleTableLeave"
             >
               {{ data.label }}
             </span>
@@ -162,6 +166,20 @@
         </template>
       </el-tree>
     </div>
+
+    <!-- 悬浮表信息卡片 -->
+    <TableInfoCard
+      :visible="hoverCardVisible"
+      :table-name="currentHoverTable"
+      :table-type="currentHoverData?.type === 'table' || currentHoverData?.type === 'view' ? currentHoverData.type : undefined"
+      :table-info="hoverCardData"
+      :loading="hoverCardLoading"
+      :error="hoverCardError"
+      :position="hoverCardPosition"
+      @mouse-enter="handleCardMouseEnter"
+      @mouse-leave="handleCardMouseLeave"
+      @show-card="handleShowCard"
+    />
   </div>
 </template>
 
@@ -182,9 +200,12 @@ import {
   getDatabaseList,
   getTablesAndViews,
   searchTables,
+  getTableBasicInfo,
   type TreeNode
 } from '@/service/api/data-query'
 import { getDataSourceList, type DataSourceInfo } from '@/service/api/datasource'
+import TableInfoCard from '@/components/custom/table-info-card.vue'
+import type { TableBasicInfo } from '@/service/api/data-query'
 
 // ==================== 组件事件定义 ====================
 const emit = defineEmits<{
@@ -206,6 +227,26 @@ const selectedDataSourceId = ref<string>('')
 const searchKeyword = ref('')
 // 树组件引用
 const treeRef = ref()
+
+// ==================== 悬浮卡片状态 ====================
+// 悬浮卡片显示状态
+const hoverCardVisible = ref(false)
+// 悬浮卡片数据
+const hoverCardData = ref<TableBasicInfo | null>(null)
+// 悬浮卡片加载状态
+const hoverCardLoading = ref(false)
+// 悬浮卡片错误信息
+const hoverCardError = ref('')
+// 悬浮卡片位置
+const hoverCardPosition = ref({ x: 0, y: 0 })
+// 当前悬浮的表名
+const currentHoverTable = ref('')
+// 当前悬浮的表数据
+const currentHoverData = ref<TreeNode | null>(null)
+// 悬浮延迟定时器
+let hoverTimer: NodeJS.Timeout | null = null
+// 隐藏延迟定时器
+let hideTimer: NodeJS.Timeout | null = null
 
 // 用户真实的展开状态（不受搜索影响）
 const userExpandedKeys = ref<string[]>([])
@@ -263,7 +304,7 @@ const filteredTreeData = computed(() => {
   // 只在搜索模式下返回搜索结果，否则返回原始树数据
   if (isSearchMode.value) {
     return searchResults.value
-  } 
+  }
   return treeData.value
 })
 
@@ -494,7 +535,7 @@ const handleSearch = async () => {
 
   try {
     console.log('开始全局搜索，数据源:', selectedDataSourceId.value, '关键词:', searchKeyword.value)
-    
+
     // 调用后端API进行全局搜索，不指定catalog参数，搜索所有catalog
     const { data: searchResult } = await searchTables({
       dataSourceId: selectedDataSourceId.value,
@@ -803,6 +844,138 @@ const getCurrentCatalogType = (catalogName?: string) => {
   // 在treeData中查找对应的catalog节点
   const catalogNode = treeData.value.find(node => node.label === catalogName && node.type === 'catalog')
   return catalogNode?.catalogType || ''
+}
+
+// ==================== 悬浮卡片相关方法 ====================
+/**
+ * 处理表/视图节点鼠标悬浮事件
+ */
+const handleTableHover = (event: MouseEvent, data: TreeNode) => {
+  // 只对表和视图节点启用悬浮卡片
+  if (data.type !== 'table' && data.type !== 'view') return
+
+  // 清除之前的隐藏定时器
+  if (hideTimer) {
+    clearTimeout(hideTimer)
+    hideTimer = null
+  }
+
+  // 如果当前已经是同一个表，不重复处理
+  if (currentHoverTable.value === data.label && hoverCardVisible.value) return
+
+  // 设置当前悬浮的表名和数据
+  currentHoverTable.value = data.label
+  currentHoverData.value = data
+
+  // 计算卡片位置 - 位于行右侧，卡片顶部与行顶部平齐
+  const rect = (event.target as HTMLElement).getBoundingClientRect()
+  hoverCardPosition.value = {
+     x: rect.right + window.scrollX, // 显示在元素右侧，加上水平滚动偏移
+    y: rect.top + window.scrollY // 卡片顶部与行顶部平齐，加上垂直滚动偏移
+  }
+
+  // 清除之前的悬浮定时器
+  if (hoverTimer) {
+    clearTimeout(hoverTimer)
+  }
+
+  // 设置延迟显示定时器
+  hoverTimer = setTimeout(() => {
+    hoverCardVisible.value = true
+    loadTableInfo(data)
+    hoverTimer = null
+  }, 300) // 500ms延迟
+}
+
+/**
+ * 处理表/视图节点鼠标离开事件
+ */
+const handleTableLeave = () => {
+  // 清除悬浮定时器，取消延迟显示
+  if (hoverTimer) {
+    clearTimeout(hoverTimer)
+    hoverTimer = null
+  }
+
+  // 立即隐藏卡片
+  hoverCardVisible.value = false
+  resetCardData()
+}
+
+/**
+ * 处理卡片延迟显示事件
+ */
+const handleShowCard = () => {
+  if (currentHoverData.value) {
+    hoverCardVisible.value = true
+    loadTableInfo(currentHoverData.value)
+  }
+}
+
+/**
+ * 处理卡片鼠标进入事件
+ */
+const handleCardMouseEnter = () => {
+  // 清除隐藏定时器，保持卡片显示
+  if (hideTimer) {
+    clearTimeout(hideTimer)
+    hideTimer = null
+  }
+}
+
+/**
+ * 处理卡片鼠标离开事件
+ */
+const handleCardMouseLeave = () => {
+  // 立即隐藏卡片
+  hoverCardVisible.value = false
+  resetCardData()
+}
+
+/**
+ * 重置卡片数据
+ */
+const resetCardData = () => {
+  hoverCardData.value = null
+  hoverCardLoading.value = false
+  hoverCardError.value = ''
+  currentHoverTable.value = ''
+  currentHoverData.value = null
+}
+
+/**
+ * 加载表信息
+ */
+const loadTableInfo = async (tableData: TreeNode) => {
+  try {
+    hoverCardLoading.value = true
+    hoverCardError.value = ''
+
+    // 检查必要参数
+    if (!selectedDataSourceId.value || !tableData.catalog || !tableData.database) {
+      throw new Error('缺少必要的查询参数')
+    }
+
+    // 调用API获取表基本信息
+    const response = await getTableBasicInfo({
+      datasourceId: selectedDataSourceId.value,
+      catalog: tableData.catalog,
+      database: tableData.database,
+      tableName: tableData.label
+    })
+
+    if (response?.data) {
+      hoverCardData.value = response.data
+    } else {
+      throw new Error('获取表信息失败：返回数据为空')
+    }
+  } catch (error) {
+    console.error('加载表信息失败:', error)
+    hoverCardError.value = error instanceof Error ? error.message : '获取表信息失败'
+    hoverCardData.value = null
+  } finally {
+    hoverCardLoading.value = false
+  }
 }
 
 // 获取包含匹配项的父级节点键
@@ -1133,10 +1306,19 @@ defineExpose({
     font-weight: 500;
     font-family: Consolas, monospace;
     padding-right: 8px;
+    transition: all 0.2s ease;
 
     // 表/视图节点的悬浮效果
     &.has-hover-action {
       padding-right: 8px; // 默认显示更多字符
+      cursor: pointer;
+
+      &:hover {
+        color: #1890ff;
+        background: rgba(24, 144, 255, 0.05);
+        padding: 2px 3px;
+        border-radius: 4px;
+      }
     }
   }
 
