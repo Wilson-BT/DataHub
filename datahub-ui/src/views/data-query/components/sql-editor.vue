@@ -91,10 +91,10 @@
           </div>
         </el-tooltip>
         <!-- 查询历史按钮 -->
-        <el-tooltip 
-          :content="showingHistory ? '返回查询结果' : '查看查询历史'" 
-          placement="bottom" 
-          effect="light" 
+        <el-tooltip
+          :content="showingHistory ? '返回查询结果' : '查看查询历史'"
+          placement="bottom"
+          effect="light"
           :show-after="300"
         >
           <div
@@ -280,6 +280,7 @@ const emit = defineEmits<{
   'update:limit': [limit: number]
   'execute-sql': [sql: string, limit: number]
   'toggle-history': []
+  'stop-execution': []
 }>()
 
 // ==================== 数据结构定义 ====================
@@ -422,7 +423,7 @@ const resetLocalStorageWithValidTabs = (validTabIds: string[]) => {
 
     // 只保留有效的tabs，并保持原有的顺序和时间戳
     const validTabs = savedData?.tabs.filter(tab => validTabIds.includes(tab.id)) || []
-    
+
     // 检查当前活跃tab是否还有效
     let newActiveTabId = validTabIds[0] // 默认使用第一个有效tab
     if (savedData?.activeTabId && validTabIds.includes(savedData.activeTabId)) {
@@ -454,13 +455,13 @@ const generateTabId = () => {
   const authStore = useAuthStore()
   const userInfo = authStore.userInfo
   const userId = userInfo?.id
-  
+
   if (!userId) {
     console.warn('用户信息未加载，无法生成正确的tabId')
     // 可以抛出错误或等待用户信息加载
     throw new Error('用户信息未加载')
   }
-  
+
   const timestamp = Date.now()
   return `note-${userId}-${timestamp}`
 }
@@ -749,15 +750,21 @@ const stopExecution = async () => {
   try {
     // 调用后端接口停止SQL执行
     const { stopSqlExecution } = await import('@/service/api/data-query')
-    await stopSqlExecution(props.activeTab)
-    
-    executing.value = false
-    window.$message?.success('已停止执行')
+    const stopped = await stopSqlExecution(props.activeTab)
+    if (stopped) {
+      window.$message?.success('已停止执行')
+    } else {
+      window.$message?.warning('停止执行请求已发送')
+    }
   } catch (error) {
     console.error('停止SQL执行失败:', error)
-    // 即使后端调用失败，也重置前端状态
-    executing.value = false
     window.$message?.warning('停止执行请求已发送，但可能需要等待当前查询完成')
+  } finally {
+    // 重置编辑器执行状态
+    executing.value = false
+    
+    // 通知父组件停止执行，重置查询结果loading状态
+    emit('stop-execution')
   }
 }
 
@@ -845,7 +852,7 @@ const applyHistoryNote = (note: any) => {
       emit('update:activeTab', props.tabs[existingTabIndex].id)
       window.$message?.success('已切换到现有笔记')
     } else {
-      // 如果不存在，创建新标签页 
+      // 如果不存在，创建新标签页
       const newTab: TabItem = {
         id: note.tabId,
         title: note.title,
@@ -1135,16 +1142,16 @@ const loadUIStateFromLocalStorage = () => {
 const handleCatalogCommand = async (command: string) => {
   currentCatalog.value = command
   emit('update:selected-catalog', command)
-  
+
   // 清空当前database选择
   currentDatabase.value = ''
   databaseListOptions.value = []
-  
+
   // 如果选择了catalog，自动查询database列表
   if (command && props.dataSourceId) {
     await initDatabaseList(command, props.dataSourceId);
   }
-  
+
   // 保存到本地存储
   saveTabsToLocalStorage()
 }
@@ -1193,28 +1200,28 @@ watch(() => historyDialogVisible.value, (visible) => {
 const initDatabaseList = async (catalog: string, dataSourceId: string) => {
   console.log('开始初始化database')
   if (!catalog || !dataSourceId) return;
-  
+
   try {
     console.log('初始化数据库列表, dataSourceId:', dataSourceId, 'catalog:', catalog);
     const { data, error } = await getDatabaseNameList(dataSourceId, catalog);
-    
+
     if (error) {
       console.error('获取数据库列表失败:', error);
       window.$message?.error(`获取数据库列表失败: ${error.message}`);
       return;
     }
-    
+
     console.log('获取到的数据库列表:', data);
-    
+
     if (data && data.length > 0) {
       // 转换为下拉选项格式
       databaseListOptions.value = data.filter(dbName => dbName !== '_statistics_').map(dbName => ({
         label: dbName,
         value: dbName
       }));
-      
+
       console.log('转换后的数据库选项:', databaseListOptions.value);
-      
+
       // 默认选中第一个database，如果没有已选中的database
       if (!currentDatabase.value) {
         currentDatabase.value = databaseListOptions.value[0].value;
@@ -1246,7 +1253,7 @@ onMounted(() => {
 })
 
 // 监听数据源变化，智能初始化标签页
-watch(() => props.dataSourceId, (newDataSourceId, oldDataSourceId) => {  
+watch(() => props.dataSourceId, (newDataSourceId, oldDataSourceId) => {
   // 确保用户ID和数据源ID都存在才进行初始化
   if (newDataSourceId && newDataSourceId !== oldDataSourceId) {
     console.log('开始初始化标签页，数据源ID:', newDataSourceId)
@@ -1675,7 +1682,7 @@ defineExpose({
 
   &:hover {
     background: #ff4d4f;
-    
+
     .el-icon {
       color: #ffffff;
     }
@@ -1683,14 +1690,14 @@ defineExpose({
 
   &.disabled {
     border-color: #d9d9d9;
-    
+
     .el-icon {
       color: #d9d9d9;
     }
 
     &:hover {
       background: #ffffff;
-      
+
       .el-icon {
         color: #d9d9d9;
       }
@@ -1713,7 +1720,7 @@ defineExpose({
 
   &:hover {
     background: #52c41a;
-    
+
     .el-icon, .button-text {
       color: #ffffff;
     }
@@ -1721,14 +1728,14 @@ defineExpose({
 
   &.disabled {
     border-color: #d9d9d9;
-    
+
     .el-icon, .button-text {
       color: #d9d9d9;
     }
 
     &:hover {
       background: #ffffff;
-      
+
       .el-icon, .button-text {
         color: #d9d9d9;
       }
@@ -1751,7 +1758,7 @@ defineExpose({
 
   &:hover {
     background: #722ed1;
-    
+
     .el-icon, .button-text {
       color: #ffffff;
     }
@@ -1773,7 +1780,7 @@ defineExpose({
 
   &:hover {
     background: #fa8c16;
-    
+
     .el-icon, .button-text {
       color: #ffffff;
     }

@@ -440,7 +440,7 @@ public class DataQueryController {
     public Result<Object> stopSqlExecution(@RequestParam("sessionId") String sessionId) {
         try {
             boolean stopResult = dataQueryService.stopSqlExecution(sessionId);
-            return Result.success();
+            return Result.success(stopResult);
         } catch (Exception e) {
             logger.error("清理旧会话失败", e);
             return Result.error(StatusEnum.INTERNAL_SERVER_ERROR_ARGS);

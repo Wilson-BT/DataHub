@@ -38,7 +38,7 @@ function processQueue(error: any, token: string | null = null) {
 // Token刷新处理函数
 async function handleTokenRefresh(response: AxiosResponse, instance: any): Promise<any> {
   const originalConfig = response.config;
-  
+
   if (isRefreshing) {
     // 如果正在刷新，将请求加入队列
     return new Promise((resolve, reject) => {
@@ -47,9 +47,9 @@ async function handleTokenRefresh(response: AxiosResponse, instance: any): Promi
       return instance(config);
     });
   }
-  
+
   isRefreshing = true;
-  
+
   try {
     // 动态导入fetchRefreshToken避免循环依赖
     const { fetchRefreshToken } = await import('@/service/api/auth');
@@ -59,6 +59,7 @@ async function handleTokenRefresh(response: AxiosResponse, instance: any): Promi
       // 更新本地存储的token
       // 更新认证store中的token
       const authStore = useAuthStore();
+      // console.log('refreshResult.token:',refreshResult.token)
       authStore.updateToken(refreshResult.token);
 
       // 处理等待队列
@@ -69,7 +70,7 @@ async function handleTokenRefresh(response: AxiosResponse, instance: any): Promi
 
       // 重新发送原始请求
       return instance(originalConfig);
-    } 
+    }
     // 刷新失败，处理等待队列并登出
     processQueue(new Error('Token刷新失败'), null);
     handleLogout();
@@ -177,7 +178,7 @@ export const request = createFlatRequest<App.Service.Response, RequestInstanceSt
       if (error.response?.status === 401) {
         // 401: 完全未授权，直接登出
         handleLogout();
-        // return;
+        return;
       }
 
       if (error.response?.status === 402) {

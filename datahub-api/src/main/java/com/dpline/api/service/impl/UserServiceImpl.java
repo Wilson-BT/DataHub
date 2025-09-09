@@ -86,7 +86,7 @@ public class UserServiceImpl implements UserService {
      */
     @Override
     public String refreshToken() {
-        User user = userMapper.selectById(ContextUtils.getUserId());
+        User user = userMapper.selectByUserId(ContextUtils.getUserId());
         return createToken(user);
     }
 

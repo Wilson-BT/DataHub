@@ -29,7 +29,6 @@ public class TableQueryNoClose<T> {
     // logger
     private static final Logger logger = LoggerFactory.getLogger(TableQueryNoClose.class);
 
-
     /**
      *
      * @param sql
@@ -49,7 +48,7 @@ public class TableQueryNoClose<T> {
         }
     }
 
-    public T executeMutilSql(String sessionId,Connection connection, List<String> sqlList, Function<ResultSet,T> resultHandler) throws Exception {
+    public synchronized T executeMutilSql(String sessionId,Connection connection, List<String> sqlList, Function<ResultSet,T> resultHandler) throws Exception {
         // 所有select 都加上limit
         logger.info("执行SQL: {}", sqlList);
         if (sqlList.isEmpty()){
@@ -153,19 +152,21 @@ public class TableQueryNoClose<T> {
         return sqlList;
     }
 
-    public synchronized boolean cancelQuery(String sessionId) throws Exception {
+    public boolean cancelQuery(String sessionId) throws Exception {
         Statement sessionStatement = SessionConnectionManager.getSessionStatementMap(sessionId);
-        if (Asserts.isNotNull(sessionStatement)){
-            try {
-                sessionStatement.cancel();
-                logger.error("取消查询成功");
-            } catch (Exception e){
-                logger.error("取消查询失败", e);
-                sessionStatement.close();
-            }
+        if (Asserts.isNull(sessionStatement)){
+            return true;
         }
-        SessionConnectionManager.removeSessionStatementMap(sessionId);
-        return true;
+        try {
+            sessionStatement.cancel();
+            logger.error("SessionId:{} ===> 取消查询成功", sessionId);
+            return true;
+        } catch (Exception e){
+            logger.error("SessionId:{} ===> 取消查询失败", sessionId);
+            return true;
+        } finally {
+            sessionStatement.close();
+            SessionConnectionManager.removeSessionStatementMap(sessionId);
+        }
     }
-
 }

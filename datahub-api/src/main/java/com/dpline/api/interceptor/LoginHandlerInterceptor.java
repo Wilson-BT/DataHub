@@ -58,7 +58,7 @@ public class LoginHandlerInterceptor implements HandlerInterceptor {
         // 已经过期
         boolean expiredToken = currentTimeMillis > expireTime;
         // 已经过期，但是过期时间在 一定时间范围内
-        boolean shouldRefreshToken =  currentTimeMillis < (expireTime + jwtUtils.getExpireTime() * 1000L);
+        boolean shouldRefreshToken =  currentTimeMillis < (expireTime + jwtUtils.getExpireExpandTime() * 1000L);
         // 如果彻底过期,并且不在可延续时间范围内
         if (expiredToken && !shouldRefreshToken){
             // delete token from db

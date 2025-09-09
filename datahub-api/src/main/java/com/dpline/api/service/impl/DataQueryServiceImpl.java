@@ -1315,7 +1315,7 @@ public class DataQueryServiceImpl implements DataQueryService {
      */
     @Override
     public boolean stopSqlExecution(String sessionId) throws Exception {
-        return new TableQueryNoClose().cancelQuery(sessionId);
+        return new TableQueryNoClose<>().cancelQuery(sessionId);
     }
 
 
@@ -1457,13 +1457,13 @@ public class DataQueryServiceImpl implements DataQueryService {
      */
     private List<String> searchTables(Connection connection, String catalogName, String catalogType, String databaseName, String keyword) {
         List<String> matchedTables = new ArrayList<>();
-        
+
         try {
             String tableQuerySql;
             if (CatalogType.INTERNAL.getType().equalsIgnoreCase(catalogType)) {
                 tableQuerySql = String.format(
                     "select table_name from %s.information_schema.tables where table_schema='%s' and table_type='BASE TABLE' and table_name like '%%%s%%'",
-                    catalogName, databaseName, keyword);
+                    catalogName, databaseName,keyword);
             } else {
                 tableQuerySql = String.format(
                     "SHOW TABLES FROM %s.%s LIKE '%%%s%%'", 

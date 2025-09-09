@@ -50,7 +50,7 @@ public class SessionConnectionManager {
     private ScheduledExecutorService cleanupExecutor;
 
 
-    private static ConcurrentHashMap<String,Statement> sessionStatementMap = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String,Statement> sessionStatementMap = new ConcurrentHashMap<>();
 
     public static void removeSessionStatementMap(String trimmedId) {
         if (sessionStatementMap.containsKey(trimmedId)){

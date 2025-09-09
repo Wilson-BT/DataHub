@@ -4,6 +4,7 @@ package com.dpline.api.utils;
 import com.dpline.common.utils.ExceptionUtil;
 import com.dpline.dao.Dto.AccessRouterTree;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import lombok.Data;
@@ -26,9 +27,13 @@ import java.util.List;
 @Data
 @Component
 public class JWTUtils {
-//过期时间
+    //过期时间
     @Value("${config.jwt.expire}")
     private Long expireTime;
+
+    @Value("${config.jwt.expireExpand}")
+    private Long expireExpandTime;
+
 
         //密钥
     @Value("${config.jwt.secret}")
@@ -82,6 +87,10 @@ public class JWTUtils {
         try {
             Claims claims = Jwts.parser().setSigningKey(generalKey()).parseClaimsJws(token).getBody();
             return claims.getExpiration().getTime();
+        } catch (ExpiredJwtException e) {
+            // 即使token过期，也可以从异常中获取Claims
+            Claims claims = e.getClaims();
+            return claims.getExpiration().getTime();
         } catch (Exception e){
             logger.error("JWT has expired,please login again.");
             return 0L;
@@ -102,8 +111,9 @@ public class JWTUtils {
         try {
             return Jwts.parser().setSigningKey(generalKey())
                     .parseClaimsJws(token).getBody();
-        }catch (Exception e){
-            // e.printStackTrace();
+        } catch (ExpiredJwtException e){
+            return e.getClaims();
+        } catch (Exception e){
             return null;
         }
     }

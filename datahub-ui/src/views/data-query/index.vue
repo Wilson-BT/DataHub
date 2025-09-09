@@ -29,6 +29,7 @@
                     v-model:tabs="editorTabs"
                     v-model:active-tab="activeTab"
                     @execute-sql="handleExecuteSql"
+                    @stop-execution="handleStopExecution"
                     :catalog-list="catalogList"
                     :selected-catalog="selectedCatalog"
                     :selected-database="selectedDatabase"
@@ -397,6 +398,17 @@ const handleExecuteSql = async (sql: string, limit: number) => {
       })
     }
   }
+}
+
+/**
+ * 处理停止SQL执行事件
+ */
+const handleStopExecution = () => {
+  // 获取当前标签页的查询结果并重置loading状态
+  const currentResult = getCurrentQueryResult()
+  currentResult.loading = false
+  
+  console.log('已停止SQL执行，重置查询结果loading状态')
 }
 
 /**

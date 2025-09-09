@@ -64,7 +64,7 @@
       
       <!-- 空状态展示 -->
       <div v-else-if="!loading && data.status !== 'FAILED' && data.total === 0" class="empty-state">
-        <el-empty description="执行成功，但未返回任何数据" />
+        <el-empty description="查询执行成功，未找到符合条件的数据记录" />
       </div>
 
       <!-- 结果展示区，v-else确保只有在有数据且状态正常时才渲染 -->
