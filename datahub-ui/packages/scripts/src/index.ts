@@ -6,7 +6,7 @@ import {
   genChangelog,
   generateRoute,
   gitCommit,
-  gitCommitVerify,
+  // gitCommitVerify,
   printDataHub,
   release,
   updatePkg
@@ -18,7 +18,7 @@ type Command =
   | 'cleanup'
   | 'update-pkg'
   | 'git-commit'
-  | 'git-commit-verify'
+  // | 'git-commit-verify'
   | 'changelog'
   | 'release'
   | 'gen-route'
@@ -90,12 +90,12 @@ export async function setupCli() {
         await gitCommit(args?.lang);
       }
     },
-    'git-commit-verify': {
-      desc: 'verify git commit message, make sure it match Conventional Commits standard',
-      action: async args => {
-        await gitCommitVerify(args?.lang, cliOptions.gitCommitVerifyIgnores);
-      }
-    },
+    // 'git-commit-verify': {
+    //   desc: 'verify git commit message, make sure it match Conventional Commits standard',
+    //   action: async args => {
+    //     await gitCommitVerify(args?.lang, cliOptions.gitCommitVerifyIgnores);
+    //   }
+    // },
     changelog: {
       desc: 'generate changelog',
       action: async args => {
