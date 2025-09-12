@@ -127,8 +127,7 @@ public class StarRocksTableQuerySql {
                         }
                     } else {
                         // SQL 中没有 LIMIT 语句，添加 LIMIT 子句
-                        int finalLimit = limit > 1000 ? 1000 : limit;
-                        sqlItem += " limit " + finalLimit;
+                        sqlItem += " limit " + Math.min(limit, 1000);
                     }
                 }
                 
@@ -171,70 +170,71 @@ public class StarRocksTableQuerySql {
 
     private static List<String> parseDownloadSql(String sql) {
         int limitMax = PropertyUtils.getInt(Constants.DATAQUERY_EXPORT_MAX_NUM);
-        // 所有select 都加上limit
-        List<String> sqlList = SqlSplitter.splitSql(sql).stream().map(
-                sqlItem -> {
-                    // 清理SQL语句前后的换行符、回车符、空格和分号
-                    // 移除前后的换行符和回车符
-                    sqlItem = sqlItem.trim().replaceAll("^[\n\r]+|[\n\r]+|[\n]+$", "");
-                    // 我只想判断 select 语句结尾是否是 limit 数字，比如 limit 111 或者 limit 000,222 这两种方式
-                    // 在解析出来的limit 和 limitMax 之间选择最小值
-                    if (sqlItem.toLowerCase().startsWith("select")) {
-                        // 使用正则表达式匹配 SQL 中是否已经包含 LIMIT 语句
-                        Pattern limitPattern = Pattern.compile("\\blimit\\s+(\\d+)(?:\\s*,\\s*\\d+)?\\s*$|\\blimit\\s+\\d+\\s*,\\s*(\\d+)\\s*$", java.util.regex.Pattern.CASE_INSENSITIVE);
-                        Matcher matcher = limitPattern.matcher(sqlItem);
+        List<String> sqlList = SqlSplitter.splitSql(sql).stream()
+            .map(sqlItem -> {
+                // 清理SQL语句前后的换行符、回车符、空格和分号
+                // 移除前后的换行符和回车符
+                sqlItem = sqlItem.trim().replaceAll("^[\n]+|[\n]+$", "").replaceAll("^[\r\n]+|[\n\r]+$", "");
 
-                        if (matcher.find()) {
-                            // SQL 中已经包含 LIMIT 语句
-                            String limitStr = matcher.group(1);
-                            if (limitStr == null) {
-                                // 处理 LIMIT x,y 格式，取第二个参数
-                                limitStr = matcher.group(2);
-                            }
-
-                            if (limitStr != null) {
-                                int sqlLimit = Math.min(Integer.parseInt(limitStr), limitMax);
-                                sqlItem = String.format("%s limit %s %s",sqlItem.substring(0, matcher.start()),sqlLimit, sqlItem.substring(matcher.end()));
-                                logger.debug("LIMIT 值超过 1000，已限制为 1000: {}", sqlItem);
-                            }
-                        } else {
-                            // SQL 中没有 LIMIT 语句，添加 LIMIT 子句
-                            int finalLimit = limitMax;
-                            sqlItem += " limit " + finalLimit;
-                        }
-                    }
-
-                    // 移除末尾的分号
-                    if (sqlItem.endsWith(";")) {
-                        sqlItem = sqlItem.substring(0, sqlItem.length() - 1);
-                    }
-                    logger.debug("清理后的SQL: {}", sqlItem);
-                    return sqlItem;
+                // 移除末尾的分号
+                if (sqlItem.endsWith(";")) {
+                    sqlItem = sqlItem.substring(0, sqlItem.length() - 1);
                 }
-        ).filter(sqlItem -> {
-            // 使用正则表达式排除 use database 和 set catalog 语句
-            String trimmedSql = sqlItem.trim().toLowerCase();
 
-            // 排除 use database 语句 (匹配 "use" 后跟空格和数据库名)
-            if (trimmedSql.matches("^use\\s+\\w+.*")) {
-                logger.debug("排除 USE 语句: {}", sqlItem);
-                return false;
-            }
+                // 我只想判断 select 语句结尾是否是 limit 数字，比如 limit 111 或者 limit 000,222 这两种方式
+                if (sqlItem.toLowerCase().startsWith("select")) {
+                    // 使用正则表达式匹配 SQL 中是否已经包含 LIMIT 语句
+                    Pattern limitPattern = Pattern.compile("\\blimit\\s+(\\d+)(?:\\s*,\\s*\\d+)?\\s*$|\\blimit\\s+\\d+\\s*,\\s*(\\d+)\\s*$", java.util.regex.Pattern.CASE_INSENSITIVE);
+                    Matcher matcher = limitPattern.matcher(sqlItem);
 
-            // 排除 set catalog 语句 (匹配 "set catalog" 后跟空格和catalog名)
-            if (trimmedSql.matches("^set\\s+catalog\\s+\\w+.*")) {
-                logger.debug("排除 SET CATALOG 语句: {}", sqlItem);
-                return false;
-            }
+                    if (matcher.find()) {
+                        // SQL 中已经包含 LIMIT 语句
+                        String limitStr = matcher.group(1);
+                        if (limitStr == null) {
+                            // 处理 LIMIT x,y 格式，取第二个参数
+                            limitStr = matcher.group(2);
+                        }
 
-            // 排除空语句
-            if (trimmedSql.isEmpty()) {
-                return false;
-            }
+                        if (limitStr != null) {
+                            int sqlLimit = Math.min(Integer.parseInt(limitStr), limitMax);
+                            sqlItem = String.format("%s limit %s %s",sqlItem.substring(0, matcher.start()), sqlLimit, sqlItem.substring(matcher.end()));
+                            logger.debug("LIMIT 值超过 1000，已限制为 1000: {}", sqlItem);
+                        }
+                    } else {
+                        // SQL 中没有 LIMIT 语句，添加 LIMIT 子句
+                        int finalLimit = limitMax;
+                        sqlItem += " limit " + finalLimit;
+                    }
+                }
 
-            return true;
-        }).collect(Collectors.toList());
-        logger.info("执行SQL: {}", sqlList);
+                logger.debug("清理后的SQL: {}", sqlItem);
+                return sqlItem;
+            })
+            .filter(sqlItem -> {
+                // 使用正则表达式排除 use database 和 set catalog 语句
+                String trimmedSql = sqlItem.trim().toLowerCase();
+
+                // 排除 use database 语句 (匹配 "use" 后跟空格和数据库名)
+                if (trimmedSql.matches("^use\\s+\\w+.*")) {
+                    logger.debug("排除 USE 语句: {}", sqlItem);
+                    return false;
+                }
+
+                // 排除 set catalog 语句 (匹配 "set catalog" 后跟空格和catalog名)
+                if (trimmedSql.matches("^set\\s+catalog\\s+\\w+.*")) {
+                    logger.debug("排除 SET CATALOG 语句: {}", sqlItem);
+                    return false;
+                }
+
+                // 排除空语句
+                if (trimmedSql.isEmpty()) {
+                    return false;
+                }
+
+                return true;
+            })
+            .collect(Collectors.toList());
+//        logger.info("执行SQL: {}", sqlList);
         if (sqlList.isEmpty()){
             logger.error("SQL语句不能为空");
             throw new RuntimeException("SQL语句不能为空");
