@@ -35,7 +35,7 @@ function is_exist() {
   fi
 }
 LOG_BACK=$DATAHUB_CONF/logback-api.xml
-ACTIVE_FILE="api"
+ACTIVE_FILE="api_prd"
 JAVA_OPS="-Xms2g -Xmx2g -Xmn1g -XX:+PrintGCDetails -Xloggc:${DATAHUB_LOG}/api-gc.log -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=dump.hprof"
 MAIN_CLASS="com.dpline.api.DataHubServer"
 

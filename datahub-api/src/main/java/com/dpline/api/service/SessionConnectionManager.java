@@ -2,11 +2,8 @@ package com.dpline.api.service;
 
 import com.dpline.api.config.Result;
 import com.dpline.api.enums.StatusEnum;
-import com.dpline.api.interceptor.ContextUtils;
-import com.dpline.api.tablequery.TableQueryNoClose;
 import com.dpline.common.enums.DbType;
 import com.dpline.common.utils.Asserts;
-import com.dpline.common.utils.JSONUtils;
 import java.sql.Statement;
 import com.dpline.dao.entity.DataSource;
 import com.dpline.dao.mapper.DataSourceMapper;
@@ -17,7 +14,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import org.springframework.stereotype.Service;
 
 import javax.annotation.PostConstruct;
 import javax.annotation.PreDestroy;
