@@ -81,7 +81,8 @@ public class TableQueryClose<T> {
             }
             // 然后把最后的sql 拿出来，是查询，走查询，不是查询，走普通执行
             if (lastSql.toLowerCase().startsWith("select") || lastSql.toLowerCase().startsWith("show") ||
-            lastSql.toLowerCase().startsWith("explain") || lastSql.toLowerCase().startsWith("desc")) {
+                lastSql.toLowerCase().startsWith("explain") || lastSql.toLowerCase().startsWith("desc") ||
+                lastSql.toLowerCase().startsWith("with")) {
                 resultSet = statement.executeQuery(lastSql);
             } else {
                 statement.execute(lastSql);

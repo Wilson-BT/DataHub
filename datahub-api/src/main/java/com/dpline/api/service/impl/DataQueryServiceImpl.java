@@ -1,6 +1,5 @@
 package com.dpline.api.service.impl;
 
-import cn.hutool.core.collection.CollectionUtil;
 import com.dpline.api.interceptor.ContextUtils;
 import com.dpline.api.request.SqlExecuteRequest;
 import com.dpline.api.service.SessionConnectionManager;
@@ -16,7 +15,7 @@ import com.dpline.api.tablequery.JdbcResult;
 import com.dpline.api.tablequery.OriginResultSet;
 import com.dpline.api.tablequery.TableQueryClose;
 import com.dpline.api.tablequery.StarRocksTableQuerySql;
-import com.dpline.api.tablequery.TableQueryNoClose;
+import com.dpline.api.tablequery.TableQueryNoCloseExecutor;
 import com.dpline.api.utils.SqlQueryDownloadTool;
 import com.dpline.common.Constants;
 import com.dpline.common.enums.CatalogType;
@@ -231,7 +230,7 @@ public class DataQueryServiceImpl implements DataQueryService {
                     sqlExecuteRequest.getLimit());
         }
         // 使用已存在的工具类执行查询
-        TableQueryNoClose<SqlQueryResult> sqlExecutor = new TableQueryNoClose<>();
+        TableQueryNoCloseExecutor<SqlQueryResult> sqlExecutor = new TableQueryNoCloseExecutor<>();
         // 结果处理函数
         Function<ResultSet, SqlQueryResult> resultHandler = rs -> {
             SqlQueryResult sqlQueryResult = new SqlQueryResult();
@@ -1315,7 +1314,7 @@ public class DataQueryServiceImpl implements DataQueryService {
      */
     @Override
     public boolean stopSqlExecution(String sessionId) throws Exception {
-        return new TableQueryNoClose<>().cancelQuery(sessionId);
+        return new TableQueryNoCloseExecutor<>().cancelQuery(sessionId);
     }
 
 

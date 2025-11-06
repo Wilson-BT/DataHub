@@ -519,7 +519,8 @@ const copyDDL = async () => {
   try {
     await navigator.clipboard.writeText(ddlStatement.value)
     window.$message?.success('DDL语句已复制到剪贴板');
-  } catch {
+  } catch (error) {
+    console.error(error);
     window.$message?.error('复制失败，请手动选择复制');
   }
 }

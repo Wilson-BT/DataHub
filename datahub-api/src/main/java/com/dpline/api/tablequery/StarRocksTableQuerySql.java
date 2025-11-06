@@ -104,7 +104,7 @@ public class StarRocksTableQuerySql {
                 }
                 
                 // 我只想判断 select 语句结尾是否是 limit 数字，比如 limit 111 或者 limit 000,222 这两种方式
-                 if (sqlItem.toLowerCase().startsWith("select")) {
+                 if (sqlItem.toLowerCase().startsWith("select") || sqlItem.toLowerCase().startsWith("with")) {
                     // 使用正则表达式匹配 SQL 中是否已经包含 LIMIT 语句
                     Pattern limitPattern = Pattern.compile("\\blimit\\s+(\\d+)(?:\\s*,\\s*\\d+)?\\s*$|\\blimit\\s+\\d+\\s*,\\s*(\\d+)\\s*$", java.util.regex.Pattern.CASE_INSENSITIVE);
                     Matcher matcher = limitPattern.matcher(sqlItem);
@@ -182,7 +182,7 @@ public class StarRocksTableQuerySql {
                 }
 
                 // 我只想判断 select 语句结尾是否是 limit 数字，比如 limit 111 或者 limit 000,222 这两种方式
-                if (sqlItem.toLowerCase().startsWith("select")) {
+                if (sqlItem.toLowerCase().startsWith("select") || sqlItem.toLowerCase().startsWith("with")) {
                     // 使用正则表达式匹配 SQL 中是否已经包含 LIMIT 语句
                     Pattern limitPattern = Pattern.compile("\\blimit\\s+(\\d+)(?:\\s*,\\s*\\d+)?\\s*$|\\blimit\\s+\\d+\\s*,\\s*(\\d+)\\s*$", java.util.regex.Pattern.CASE_INSENSITIVE);
                     Matcher matcher = limitPattern.matcher(sqlItem);

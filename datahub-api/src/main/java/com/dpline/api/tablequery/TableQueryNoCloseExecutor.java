@@ -23,11 +23,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-public class TableQueryNoClose<T> {
+public class TableQueryNoCloseExecutor<T> {
 
 
     // logger
-    private static final Logger logger = LoggerFactory.getLogger(TableQueryNoClose.class);
+    private static final Logger logger = LoggerFactory.getLogger(TableQueryNoCloseExecutor.class);
 
     /**
      *
@@ -76,7 +76,8 @@ public class TableQueryNoClose<T> {
             }
             // 然后把最后的sql 拿出来，是查询，走查询，不是查询，走普通执行
             if (lastSql.toLowerCase().startsWith("select") || lastSql.toLowerCase().startsWith("show") ||
-                    lastSql.toLowerCase().startsWith("explain") || lastSql.toLowerCase().startsWith("desc")) {
+                    lastSql.toLowerCase().startsWith("explain") || lastSql.toLowerCase().startsWith("desc")
+                    || lastSql.toLowerCase().startsWith("with")) {
                 resultSet = statement.executeQuery(lastSql);
             } else {
                 statement.execute(lastSql);
@@ -129,7 +130,8 @@ public class TableQueryNoClose<T> {
                     // 移除前后的换行符和回车符
                     sqlItem = sqlItem.trim().replaceAll("^[\n]+|[\n]+$", "").replaceAll("^[\r\n]+|[\n\r]+$", "");
                     // 我只想判断 select 语句结尾是否是 limit 数字，比如 limit 111 或者 limit 000,222 这两种方式
-                    if (sqlItem.toLowerCase().startsWith("select") && !sqlItem.toLowerCase().contains("limit")) {
+                    if ((sqlItem.toLowerCase().startsWith("select") || sqlItem.toLowerCase().startsWith("with"))
+                            && !sqlItem.toLowerCase().contains("limit")) {
                         sqlItem += " LIMIT " + limit;
                     }
                     if(sql.startsWith("use") || sql.startsWith("USE")

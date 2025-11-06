@@ -6,10 +6,8 @@ import com.dpline.api.enums.StatusEnum;
 import com.dpline.api.request.SqlExecuteRequest;
 import com.dpline.api.service.DataQueryService;
 import com.dpline.api.service.SessionConnectionManager;
-import com.dpline.api.tablequery.TableQueryNoClose;
 import com.dpline.common.utils.Asserts;
 import com.dpline.common.utils.StringUtils;
-import com.dpline.dao.Dto.NoteDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +21,6 @@ import org.springframework.web.bind.annotation.RestController;
 import javax.servlet.http.HttpServletResponse;
 
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ExecutionException;
 
 /**
@@ -51,7 +48,7 @@ public class DataQueryController {
      */
     @GetMapping("/getDataBaseTree")
     @AccessLogAnnotation(ignoreResponse = false)
-    public Result<Object> executeQuery(@RequestParam("dataSourceId") Long dataSourceId) throws ExecutionException {
+    public Result<Object> queryDataBaseTree(@RequestParam("dataSourceId") Long dataSourceId) throws ExecutionException {
         
         return dataQueryService.getDatabaseTree(dataSourceId);
     }
