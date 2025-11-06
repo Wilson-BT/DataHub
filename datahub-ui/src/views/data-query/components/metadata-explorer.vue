@@ -515,24 +515,64 @@ const loadDataPreview = async () => {
   }
 }
 
-const copyDDL = async () => {
+// 现代复制函数 - 优先使用 Clipboard API，降级到 execCommand
+const copyToClipboard = async (text: string): Promise<boolean> => {
+  // 优先尝试 Clipboard API
+  if (navigator.clipboard) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch (err) {
+      console.warn('Clipboard API 失败，降级到 execCommand:', err)
+    }
+  }
+  
+  // 降级到 execCommand
   try {
-    await navigator.clipboard.writeText(ddlStatement.value)
-    window.$message?.success('DDL语句已复制到剪贴板');
-  } catch (error) {
-    console.error(error);
-    window.$message?.error('复制失败，请手动选择复制');
+    const textarea = document.createElement('textarea')
+    textarea.value = text
+    textarea.style.position = 'fixed'
+    textarea.style.opacity = '0'
+    document.body.appendChild(textarea)
+    textarea.select()
+    const successful = document.execCommand('copy')
+    document.body.removeChild(textarea)
+    return successful
+  } catch (err) {
+    console.error('execCommand 复制失败:', err)
+    return false
+  }
+}
+
+const copyDDL = async () => {
+  if (!ddlStatement.value || ddlStatement.value.trim() === '') {
+    window.$message?.warning('暂无DDL语句可复制')
+    return
+  }
+  
+  const success = await copyToClipboard(ddlStatement.value)
+  if (success) {
+    window.$message?.success('DDL语句已复制到剪贴板')
+  } else {
+    window.$message?.error('复制失败，请手动选择复制')
   }
 }
 
 const copyTableName = async () => {
-  if (!props.tableInfo?.database || !props.tableInfo?.tableName) return
-  const name = `${props.tableInfo.database}.${props.tableInfo.tableName}`
-  try {
-    await navigator.clipboard.writeText(name)
-    window.$message?.success('表名已复制到剪贴板');
-  } catch {
-    window.$message?.error('复制失败，请手动选择复制');
+  if (!props.tableInfo?.database || !props.tableInfo?.tableName) {
+    window.$message?.warning('表信息不完整，无法复制')
+    return
+  }
+  
+  const fullTableName = props.tableInfo.catalog 
+    ? `${props.tableInfo.catalog}.${props.tableInfo.database}.${props.tableInfo.tableName}`
+    : `${props.tableInfo.database}.${props.tableInfo.tableName}`
+  
+  const success = await copyToClipboard(fullTableName)
+  if (success) {
+    window.$message?.success(`表名已复制: ${fullTableName}`)
+  } else {
+    window.$message?.error('复制失败，请手动选择复制')
   }
 }
 
